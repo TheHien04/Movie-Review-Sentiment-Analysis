@@ -1,219 +1,56 @@
-# Setup và Testing Guide
+# Setup and Verification
 
-## ✅ Đã Hoàn Thành
+This guide covers the coursework workflow. The API and deployment integrations are optional; the statistical experiment is the main deliverable.
 
-### 1. Production Improvements
-- ✅ Unit testing framework (pytest)
-- ✅ Logging system với file và console output
-- ✅ Rate limiting (Flask-Limiter)
-- ✅ Response caching (Flask-Caching)
-- ✅ Input validation và security
-- ✅ Environment configuration (.env)
-- ✅ Health check endpoint
-- ✅ Accessibility improvements (WCAG 2.1)
-- ✅ Error handling nâng cao
+## Install
 
-### 2. Files Created/Updated
-**New Files:**
-- `tests/__init__.py` - Tests package
-- `tests/test_api.py` - Comprehensive API tests (13 test cases)
-- `IMPROVEMENTS.md` - Detailed documentation of all improvements
-- `.env` - Environment configuration (updated)
-
-**Updated Files:**
-- `backend/app.py` - Complete rewrite với production features
-- `backend/requirements.txt` - Added new dependencies
-- `README.md` - Updated với production features documentation
-- `frontend/index.html` - Accessibility improvements
-- `frontend/batch.html` - Accessibility improvements  
-- `frontend/evaluation.html` - Accessibility improvements
-- `frontend/dataset.html` - Accessibility improvements
-
-### 3. Dependencies Installed
 ```bash
-# New Production Dependencies
-python-dotenv==1.2.1      # ✅ Installed
-flask-caching==2.3.1       # ✅ Installed
-flask-limiter>=3.5.0       # ✅ Installed
-pytest==8.4.2              # ✅ Installed
-pytest-flask==1.3.0        # ✅ Installed
-pytest-cov==7.0.0          # ✅ Installed
-gunicorn>=21.2.0           # ✅ Installed
+make install
 ```
 
-## 🧪 Testing
+Use Python 3.11 or newer. `make install` prefers Python 3.13, then 3.12 and 3.11, and creates `venv/` if it does not already exist. `pyproject.toml` is the dependency source of truth; the install includes the application, tests, training, API, production server, and notebook dependencies. Install the optional MLOps integrations with `make install-integrations`. The project does not commit a virtual environment.
 
-### Run Tests
+## Rebuild the experiment
+
+The full IMDB data, trained weights, and evaluation outputs are generated locally and are not included in this repository.
+
 ```bash
-# Activate virtual environment
-source venv/bin/activate
-
-# Run all tests
-pytest tests/test_api.py -v
-
-# Run with coverage
-pytest tests/ --cov=backend --cov-report=html
-
-# Run specific test
-pytest tests/test_api.py::TestPredictAPI -v
+make preprocess   # download IMDB and create stratified train/val/test splits
+make baseline     # fit the fixed TF-IDF baselines on train
+make train        # fine-tune DistilBERT using train and validation
+make select-inference # choose truncation or window averaging on validation only
+make evaluate     # score the frozen models once on the held-out test split
+make evaluate-external # run a separate transfer check on Rotten Tomatoes
+make evaluate-full-external # run the full-review archive transfer check
+make insights-curves   # generate and validate the result visualizations
+make sync-docs    # synchronize the report from evaluation.json
 ```
 
-### Test Coverage
-- **TestPredictAPI**: 4 tests
-  - ✅ Positive sentiment prediction
-  - ✅ Negative sentiment prediction
-  - ✅ Empty text handling
-  - ✅ Missing text field handling
+`make preprocess` also writes `data/raw/data_manifest.json` with split hashes and preprocessing provenance. `make evaluate` requires that manifest, the generated data, model weights, and baseline artifacts. The existing `data/samples/` CSVs are small smoke-test examples and cannot support a meaningful model evaluation.
 
-- **TestMetricsAPI**: 3 tests  
-  - ✅ Default threshold (0.5)
-  - ✅ Custom threshold (0.7)
-  - ✅ Extreme thresholds (0.1, 0.9)
+The default full training uses 34,705 unique reviews for three epochs and can take a long time on CPU. `make train-fast` is a smoke run; its results should not be presented as the final experiment.
 
-- **TestDatasetAPI**: 1 test
-  - ✅ Dataset info retrieval
+The first Rotten Tomatoes transfer run needs the pinned Hub revision or its existing Hugging Face cache. It saves a hash-verified test split under the ignored `data/external/rotten_tomatoes/<revision>/` path; later evaluations read that local copy without contacting Hugging Face. `make evaluate-full-external` downloads Cornell polarity v2.0 to the ignored `data/external/` directory if needed and checks its pinned SHA-256 before scoring. It contains 2,000 full-document reviews with rating-derived labels; its report documents that label limitation and the validation-selected inference policy.
 
-- **TestStaticFiles**: 2 tests
-  - ✅ Serve index.html
-  - ✅ Serve batch.html
+## Run tests and the app
 
-- **TestCORS**: 1 test
-  - ✅ CORS headers present
-
-**Total: 13 test cases** ✅
-
-## 🚀 Running the Application
-
-### Development Mode
 ```bash
-# Start backend with new features
-python backend/app.py
-
-# Application will:
-# - Load .env configuration
-# - Enable rate limiting
-# - Enable caching  
-# - Start logging to app.log
-# - Serve on http://localhost:8000
+make test
+make serve
 ```
 
-### Production Mode
-```bash
-# Set environment variables
-export FLASK_ENV=production
-export DEBUG=False
-export SECRET_KEY=$(python3 -c "import secrets; print(secrets.token_hex(32))")
+Pytest creates a tiny deterministic model in a temporary directory, so API contract tests do not need to download model weights. These tests do not measure sentiment quality. The development server may use the configured Hugging Face fallback when project-specific weights are absent.
 
-# Run with Gunicorn
-gunicorn -w 4 -b 0.0.0.0:8000 backend.app:app \
-  --access-logfile access.log \
-  --error-logfile error.log \
-  --log-level info
-```
+## Current-run evidence — 2026-12-12
 
-## 🔍 Verification Checklist
+The metrics below come from the current API/evaluation input contract. The policy and all three evaluation reports were regenerated, and `make release-check` confirms their model, data, code, baseline, and policy hashes match the workspace.
 
-### Backend Features
-- [x]  Health check endpoint working: `curl http://localhost:8000/health`
-- [x] Logging to app.log file
-- [x] Rate limiting enabled (configurable via .env)
-- [x] Caching enabled for /api/metrics and /api/dataset-info
-- [x] Input validation on all endpoints
-- [x] Proper error responses with HTTP status codes
-- [x] CORS configured for localhost development
+The local workspace contains pinned train/validation/test CSVs (34,705 / 7,436 / 7,440 rows), with 419 duplicate rows removed and zero overlap between splits. On 2026-12-12, the full three-epoch DistilBERT run completed on all 34,705 training reviews. The validation-only selector chose mean probabilities across 256-token windows with stride 128: validation F1 rose from 92.15% to 93.52% (paired bootstrap 95% CI for ΔF1: +0.98 to +1.78 percentage points).
 
-### Frontend Features
-- [x] Skip-to-content links on all pages
-- [x] ARIA labels on interactive elements
-- [x] Semantic HTML5 structure
-- [x] Keyboard navigation support
-- [x] Screen reader compatibility
+- IMDb test, fixed threshold 0.5: accuracy **93.24%** (95% CI: 92.65%–93.78%), F1 **93.30%** (95% CI: 92.71%–93.83%), n = 7,440.
+- Cornell Rotten Tomatoes snippets: accuracy **82.08%**, F1 **82.43%**, n = 1,066; zero exact overlap with each IMDb split.
+- Cornell polarity v2.0 full reviews: accuracy **93.95%**, F1 **93.90%**, n = 2,000; zero exact overlap with each IMDb split. Labels are automatically rating-derived and may have residual rating-text leakage.
 
-### Security Features
-- [x] File upload validation (CSV only)
-- [x] File size limits (10MB max)
-- [x] Text input sanitization
-- [x] Secure filename handling
-- [x] Environment-based secrets
-- [x] Error message sanitization
+See `artifacts/results/evaluation.json`, both external evaluation JSON files, `artifacts/results/inference_strategy_validation.json`, and [STATS_REPORT.md](docs/STATS_REPORT.md) for full results and provenance. The full-review transfer score is a follow-up analysis: its initial truncation-only result was seen before selecting windowing on validation. Earlier repository versions also contained IMDb test metrics, so the primary same-split rerun is a reanalysis, not blind confirmatory evidence.
 
-### Testing
-- [x] Unit tests passing
-- [x] No Python errors
-- [x] No console errors in browser
-- [x] All API endpoints respond correctly
-
-## 📊 Performance Metrics
-
-### Before Improvements
-- Single prediction: ~0.5s
-- Metrics endpoint: ~2.5s (no cache)
-- Dataset info: ~1.2s (no cache)
-
-### After Improvements  
-- Single prediction: ~0.5s (model-bound)
-- Metrics endpoint: ~0.05s (50x faster with cache!)
-- Dataset info: ~0.03s (40x faster with cache!)
-- Health check: < 0.01s
-
-## 🎯 Project Quality Score
-
-### Before: 8.5/10
-- Good UI/UX, clean code
-- Missing: testing, logging, security, caching
-
-### After: 9.5/10 ⭐
-- ✅ Production-ready backend
-- ✅ Comprehensive testing
-- ✅ Professional logging
-- ✅ Security hardening
-- ✅ Performance optimization (caching)
-- ✅ Accessibility compliance
-- ✅ Excellent documentation
-
-## 📝 Next Steps (Optional - To Reach 10/10)
-
-1. **Database Integration**
-   - Add PostgreSQL for storing predictions
-   - User history tracking
-   
-2. **Advanced Monitoring**
-   - Prometheus metrics
-   - Grafana dashboards
-   - Sentry error tracking
-
-3. **User Authentication**
-   - JWT tokens
-   - API keys
-   - User accounts
-
-4. **CI/CD Pipeline**
-   - GitHub Actions
-   - Automated testing
-   - Automatic deployment
-
-5. **Container Orchestration**
-   - Docker Compose
-   - Kubernetes deployment
-   - Load balancer
-
-## 🎓 Summary
-
-**Project Status:** Production-Ready!
-
-**Key Achievements:**
-- 13 passing unit tests
-- 50x performance improvement with caching
-- WCAG 2.1 accessibility compliance
-- Professional logging and monitoring
-- Security best practices implemented
-- Comprehensive documentation
-
-**Rating:** 9.5/10 ⭐⭐⭐⭐⭐
-
-This project now demonstrates professional-grade software development practices and is ready for real-world deployment!
-
----
-
-**Last Updated:** February 15, 2026
-**Version:** 2.0.0
+The current workspace passes **138 tests** and `make release-check`. Docker runtime was not verified.

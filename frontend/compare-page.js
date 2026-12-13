@@ -4,7 +4,7 @@
   var resultA = null;
   var resultB = null;
   var sentimentChart = null;
-  var confidenceChart = null;
+  var probabilityChart = null;
 
   async function analyzeReview(reviewId, resultId) {
     var textarea = document.getElementById(reviewId);
@@ -48,16 +48,14 @@
   function displayResult(data, container) {
     var isPositive = data.label === 1;
     var confidence = confPct(data).toFixed(1);
-    var CC = window.CinemaChart;
-    var color = isPositive ? CC.colors.fresh : CC.colors.rotten;
     var verdict = isPositive ? 'Fresh' : 'Rotten';
 
     container.innerHTML =
-      '<div class="p-3 rounded" style="background: rgba(18, 18, 26, 0.92); border-left: 4px solid ' + color + ';">' +
-        '<h5 style="color: ' + color + ';">' + (isPositive ? '★' : '✕') + ' ' + verdict + '</h5>' +
+      '<div class="comparison-verdict comparison-verdict--' + (isPositive ? 'fresh' : 'rotten') + ' p-3 rounded">' +
+        '<h5>' + (isPositive ? '★' : '✕') + ' ' + verdict + '</h5>' +
         '<p class="mb-1"><strong>Confidence:</strong> ' + confidence + '%</p>' +
         '<div class="progress" style="height: 8px;">' +
-          '<div class="progress-bar" role="progressbar" style="width: ' + confidence + '%; background: ' + color + ';" ' +
+          '<div class="progress-bar" role="progressbar" style="width: ' + confidence + '%;" ' +
                'aria-valuenow="' + confidence + '" aria-valuemin="0" aria-valuemax="100"></div>' +
         '</div>' +
       '</div>';
@@ -67,7 +65,7 @@
     var box = document.getElementById(xaiContainerId);
     if (!box || !reviewText) return;
     box.style.display = 'block';
-    box.innerHTML = '<p class="text-muted mb-1">Loading word highlights…</p>';
+    box.textContent = 'Loading word highlights…';
     try {
       var res = await fetch(window.apiUrl('/api/explain'), {
         method: 'POST',
@@ -79,16 +77,22 @@
         box.style.display = 'none';
         return;
       }
-      var html = '<p class="mb-1"><strong>Top drivers</strong> (input × gradient)</p><div class="compare-xai__tokens">';
+      var heading = document.createElement('p');
+      heading.className = 'mb-1';
+      heading.textContent = 'Top drivers (input × gradient)';
+      var tokenList = document.createElement('div');
+      tokenList.className = 'compare-xai__tokens';
       data.tokens.slice(0, 24).forEach(function (t) {
-        var a = Math.min(Math.abs(t.score) * 0.7 + 0.15, 0.85);
-        var bg = t.score > 0
-          ? 'rgba(61,214,140,' + a + ')'
-          : 'rgba(229,9,20,' + a + ')';
-        html += '<span class="compare-xai__tok" style="background:' + bg + '">' + t.token + '</span>';
+        var score = Number(t.score);
+        if (!Number.isFinite(score)) return;
+        var token = document.createElement('span');
+        token.className = 'compare-xai__tok ' + (score > 0
+          ? 'compare-xai__tok--positive'
+          : 'compare-xai__tok--negative');
+        token.textContent = String(t.token || '');
+        tokenList.appendChild(token);
       });
-      html += '</div>';
-      box.innerHTML = html;
+      box.replaceChildren(heading, tokenList);
     } catch (_) {
       box.style.display = 'none';
     }
@@ -104,11 +108,11 @@
       if (!CC) return;
 
       var sentimentCanvas = document.getElementById('sentiment-comparison-chart');
-      var confidenceCanvas = document.getElementById('confidence-comparison-chart');
-      if (!sentimentCanvas || !confidenceCanvas) return;
+      var probabilityCanvas = document.getElementById('probability-comparison-chart');
+      if (!sentimentCanvas || !probabilityCanvas) return;
 
       if (sentimentChart) { sentimentChart.destroy(); sentimentChart = null; }
-      if (confidenceChart) { confidenceChart.destroy(); confidenceChart = null; }
+      if (probabilityChart) { probabilityChart.destroy(); probabilityChart = null; }
 
       var barOpts = CC.baseOptions('bar', {
         maintainAspectRatio: false,
@@ -140,19 +144,60 @@
         },
         options: barOpts,
       });
+      sentimentChart.$cinemaSentimentLabels = [resultA.label, resultB.label];
 
-      var doughnutOpts = CC.baseOptions('doughnut', { maintainAspectRatio: false, cutout: '62%' });
-      confidenceChart = new Chart(confidenceCanvas, {
-        type: 'doughnut',
+      var probabilityOpts = CC.baseOptions('bar', {
+        maintainAspectRatio: false,
+        indexAxis: 'y',
+        plugins: {
+          legend: CC.legendBottom(),
+          tooltip: {
+            callbacks: {
+              label: function (context) {
+                return context.dataset.label + ': ' + Number(context.parsed.x).toFixed(1) + '%';
+              },
+            },
+          },
+        },
+        scales: {
+          x: {
+            stacked: true,
+            min: 0,
+            max: 100,
+            grid: { color: CC.colors.grid },
+            ticks: { color: CC.colors.tick, callback: function (value) { return value + '%'; } },
+          },
+          y: {
+            stacked: true,
+            grid: { display: false },
+            ticks: { color: CC.colors.tick },
+          },
+        },
+      });
+      probabilityChart = new Chart(probabilityCanvas, {
+        type: 'bar',
         data: {
           labels: ['Review A', 'Review B'],
-          datasets: [{
-            data: [confPct(resultA), confPct(resultB)],
-            backgroundColor: CC.colors.compareDoughnut,
-            borderColor: CC.colors.labelBorder, borderWidth: 2,
-          }],
+          datasets: [
+            {
+              label: 'Rotten probability',
+              data: [resultA.probability_negative * 100, resultB.probability_negative * 100],
+              backgroundColor: CC.colors.rotten,
+              borderColor: CC.colors.labelBorder,
+              borderWidth: 1,
+              borderRadius: 3,
+            },
+            {
+              label: 'Fresh probability',
+              data: [resultA.probability_positive * 100, resultB.probability_positive * 100],
+              backgroundColor: CC.colors.fresh,
+              borderColor: CC.colors.labelBorder,
+              borderWidth: 1,
+              borderRadius: 3,
+            },
+          ],
         },
-        options: doughnutOpts,
+        options: probabilityOpts,
       });
 
       var winnerText = document.getElementById('winner-text');

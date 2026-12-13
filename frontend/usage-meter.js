@@ -1,96 +1,82 @@
-/**
- * Free-tier usage meter — client-side with optional server sync via /api/usage
- */
+/** Displays server-side API usage, with a clearly labeled local fallback. */
 (function () {
-  var FREE_DAILY = 50;
-  var TIER = 'free';
-  var STORAGE_KEY = 'cinesentiment_usage';
+  'use strict';
+
+  const STORAGE_KEY = 'cinesentiment_usage';
+  let dailyLimit = 50;
+  let requestCount = 0;
+  let countSource = 'local';
 
   function todayKey() {
     return new Date().toISOString().slice(0, 10);
   }
 
-  function load() {
+  function loadLocal() {
     try {
-      var raw = localStorage.getItem(STORAGE_KEY);
-      var data = raw ? JSON.parse(raw) : {};
-      if (data.date !== todayKey()) {
-        return { date: todayKey(), count: 0 };
-      }
-      return data;
-    } catch (e) {
-      return { date: todayKey(), count: 0 };
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      return saved.date === todayKey() ? Math.max(0, Number(saved.count) || 0) : 0;
+    } catch (_) {
+      return 0;
     }
   }
 
-  function save(data) {
+  function saveLocal(count) {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    } catch (e) { /* private browsing */ }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ date: todayKey(), count: count }));
+    } catch (_) { /* storage can be unavailable in private browsing */ }
   }
 
   function render() {
-    var el = document.getElementById('usage-meter');
-    if (!el) return;
-    var data = load();
-    var left = Math.max(0, FREE_DAILY - data.count);
-    var tierLabel = TIER === 'free' ? 'Free plan' : TIER + ' API';
-    el.innerHTML =
-      '<span class="usage-meter__label">' + tierLabel + '</span> ' +
-      '<strong>' +
-      data.count +
-      '</strong> / ' +
-      FREE_DAILY +
-      ' analyses today' +
-      (left === 0
-        ? ' · <a href="/developer.html">Get API key</a>'
-        : ' · ' + left + ' remaining');
-    el.classList.toggle('usage-meter--limit', data.count >= FREE_DAILY);
+    const element = document.getElementById('usage-meter');
+    if (!element) return;
+    const left = Math.max(0, dailyLimit - requestCount);
+    const label = countSource === 'server' ? 'API usage' : 'Local estimate';
+    const suffix = left === 0 ? 'daily limit reached' : left + ' remaining today';
+    element.textContent = label + ' · ' + requestCount.toLocaleString() + ' / ' +
+      dailyLimit.toLocaleString() + ' requests · ' + suffix;
+    element.classList.toggle('usage-meter--limit', left === 0);
   }
 
-  function record(n) {
-    n = n || 1;
-    var data = load();
-    data.count = Math.min(FREE_DAILY + 1000, data.count + n);
-    data.date = todayKey();
-    save(data);
+  async function syncFromServer() {
+    const url = typeof window.apiUrl === 'function' ? window.apiUrl('/api/usage') : '/api/usage';
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) throw new Error('Usage endpoint unavailable');
+    const data = await res.json();
+    if (typeof data.daily_limit !== 'number' || typeof data.count !== 'number') return;
+    dailyLimit = Math.max(0, data.daily_limit);
+    requestCount = Math.max(0, data.count);
+    countSource = 'server';
+    saveLocal(requestCount);
+    window.usageMeter.limit = dailyLimit;
+    window.usageMeter.tier = data.tier || 'free';
     render();
-    return data.count <= FREE_DAILY;
   }
 
-  function canUse(n) {
-    n = n || 1;
-    return load().count + n <= FREE_DAILY;
-  }
-
+  const localCount = loadLocal();
+  requestCount = localCount;
   window.usageMeter = {
-    record: record,
-    canUse: canUse,
-    render: render,
-    limit: FREE_DAILY,
-    getCount: function () {
-      return load().count;
+    limit: dailyLimit,
+    tier: 'free',
+    record: function (amount) {
+      const next = loadLocal() + Math.max(1, Number(amount) || 1);
+      saveLocal(next);
+      if (countSource !== 'server') requestCount = next;
+      render();
+      syncFromServer().catch(function () { /* local estimate remains available */ });
+      return next <= dailyLimit;
     },
+    canUse: function (amount) {
+      return requestCount + Math.max(1, Number(amount) || 1) <= dailyLimit;
+    },
+    render: render,
+    getCount: function () { return requestCount; },
+    refresh: function () { return syncFromServer().catch(function () { render(); }); },
   };
 
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', render);
+    document.addEventListener('DOMContentLoaded', render, { once: true });
   } else {
     render();
   }
-
-  var usageUrl = typeof window.apiUrl === 'function' ? window.apiUrl('/api/usage') : '/api/usage';
-  fetch(usageUrl)
-    .then(function (r) {
-      return r.ok ? r.json() : null;
-    })
-    .then(function (d) {
-      if (!d || d.daily_limit == null) return;
-      FREE_DAILY = d.daily_limit;
-      TIER = d.tier || 'free';
-      window.usageMeter.limit = FREE_DAILY;
-      window.usageMeter.tier = TIER;
-      render();
-    })
-    .catch(function () { /* offline ok */ });
+  syncFromServer().catch(function () { /* local estimate remains available */ });
 })();

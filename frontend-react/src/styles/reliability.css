@@ -1,0 +1,72 @@
+.reliability-lab { display: grid; gap: 14px; }
+.reliability-panel { display: grid; gap: 13px; min-width: 0; padding: clamp(19px, 3vw, 28px); border: 1px solid var(--cs-line); border-radius: var(--cs-radius-lg); background: var(--cs-surface); box-shadow: var(--cs-shadow); }
+.reliability-panel__heading { display: flex; align-items: start; justify-content: space-between; gap: 14px; }
+.reliability-panel__heading .panel-kicker { margin: 0 0 7px; }
+.reliability-panel__heading h2 { margin: 0; color: var(--cs-paper); font: 400 clamp(25px, 3vw, 34px)/1.08 var(--cs-display); letter-spacing: -.04em; }
+.reliability-panel__description { max-width: 900px; margin: 0; color: var(--cs-muted); font-size: 10px; line-height: 1.7; }
+.reliability-badge { flex: 0 0 auto; padding: 7px 10px; border: 1px solid var(--cs-line); border-radius: 999px; color: var(--cs-muted); font-size: 8px; font-weight: 700; letter-spacing: .04em; }
+.reliability-badge.is-ready { border-color: color-mix(in srgb, var(--cs-positive) 38%, var(--cs-line)); color: var(--cs-positive); }
+.risk-coverage-layout { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(210px, .65fr); align-items: center; gap: 16px; }
+.risk-coverage-chart { min-width: 0; margin: 0; }
+.risk-coverage-chart svg { display: block; width: 100%; overflow: visible; }
+.risk-coverage-chart line { stroke: var(--cs-line); stroke-width: 1; }
+.risk-coverage-chart text { fill: var(--cs-muted); font: 9px var(--cs-font); }
+.risk-coverage-chart .risk-coverage-chart__vertical-grid { stroke-dasharray: 2 4; opacity: .65; }
+.risk-coverage-chart .risk-coverage-chart__line { fill: none; stroke: var(--cs-accent-strong); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.risk-coverage-chart circle { fill: var(--cs-positive); stroke: var(--cs-surface); stroke-width: 1.5; }
+.risk-coverage-chart circle.is-selected { fill: var(--cs-accent-strong); stroke-width: 2.5; }
+.risk-coverage-chart .risk-coverage-chart__axis-title { fill: var(--cs-paper); font-size: 9px; font-weight: 650; }
+.risk-coverage-chart figcaption { margin-top: 2px; color: var(--cs-muted); font-size: 8px; text-align: center; }
+.risk-coverage-control { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; padding: 15px; border: 1px solid var(--cs-line); border-radius: var(--cs-radius-md); background: var(--cs-bg-raised); }
+.risk-coverage-control > label { color: var(--cs-muted); font-size: 9px; font-weight: 700; }
+.risk-coverage-control > input { grid-column: 1 / -1; width: 100%; accent-color: var(--cs-accent); }
+.risk-coverage-control > output { color: var(--cs-accent-strong); font-size: 18px; font-weight: 750; font-variant-numeric: tabular-nums; }
+.risk-coverage-control dl { grid-column: 1 / -1; display: grid; gap: 8px; margin: 0; padding-top: 10px; border-top: 1px solid var(--cs-line); }
+.risk-coverage-control dl > div { display: flex; justify-content: space-between; gap: 12px; }
+.risk-coverage-control dt { color: var(--cs-muted); font-size: 9px; }
+.risk-coverage-control dd { margin: 0; color: var(--cs-paper); font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.reliability-panel__note { margin: 0; padding-top: 11px; border-top: 1px solid var(--cs-line); color: var(--cs-muted); font-size: 9px; line-height: 1.65; }
+.reliability-empty { padding: 15px; border: 1px dashed var(--cs-line); border-radius: var(--cs-radius-sm); color: var(--cs-muted); font-size: 10px; line-height: 1.65; }
+.reliability-empty code { color: var(--cs-accent-strong); }
+.drift-monitor__import { display: grid; grid-template-columns: minmax(150px, auto) minmax(180px, 1fr); align-items: center; gap: 7px 13px; padding: 13px; border: 1px solid var(--cs-line); border-radius: var(--cs-radius-md); background: var(--cs-bg-raised); }
+.drift-monitor__import > label { color: var(--cs-paper); font-size: 10px; font-weight: 650; }
+.drift-monitor__import > input { max-width: 100%; color: var(--cs-muted); font: 500 9px var(--cs-font); }
+.drift-monitor__import > span { grid-column: 2; color: var(--cs-muted); font-size: 8px; }
+.drift-monitor__import input::file-selector-button { min-height: 33px; margin-right: 8px; padding: 0 10px; border: 1px solid var(--cs-line); border-radius: var(--cs-radius-sm); background: var(--cs-surface); color: var(--cs-paper); font: 600 9px var(--cs-font); cursor: pointer; }
+.reliability-message { margin: 0; color: var(--cs-positive); font-size: 9px; line-height: 1.55; }
+.reliability-message.is-error { color: var(--cs-negative); }
+.reliability-message.is-warning { color: var(--cs-warning); }
+.drift-monitor__source { display: flex; align-items: center; justify-content: space-between; gap: 14px; color: var(--cs-muted); font-size: 8px; overflow-wrap: anywhere; }
+.reliability-text-button { flex: 0 0 auto; padding: 5px 0; border: 0; background: transparent; color: var(--cs-accent-strong); font: 650 9px var(--cs-font); cursor: pointer; }
+.reliability-text-button:hover { color: var(--cs-paper); }
+.reliability-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.reliability-metrics > div { display: grid; gap: 6px; min-height: 91px; align-content: center; padding: 12px; border: 1px solid var(--cs-line); border-radius: var(--cs-radius-sm); background: linear-gradient(145deg, var(--cs-surface), var(--cs-bg-raised)); }
+.reliability-metrics span { color: var(--cs-muted); font-size: 8px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.reliability-metrics strong { color: var(--cs-paper); font-size: 22px; font-variant-numeric: tabular-nums; letter-spacing: -.04em; }
+.reliability-metrics small { color: var(--cs-muted); font-size: 8px; line-height: 1.5; }
+.drift-monitor__comparisons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.drift-monitor__comparisons article { display: grid; align-content: start; gap: 7px; min-height: 105px; padding: 12px; border: 1px solid var(--cs-line); border-radius: var(--cs-radius-sm); background: var(--cs-bg-raised); }
+.drift-monitor__comparisons span { color: var(--cs-muted); font-size: 8px; font-weight: 650; line-height: 1.5; }
+.drift-monitor__comparisons strong { color: var(--cs-accent-strong); font-size: 21px; font-variant-numeric: tabular-nums; }
+.drift-monitor__comparisons small { color: var(--cs-muted); font-size: 8px; line-height: 1.55; }
+.drift-monthly-wrap { max-width: 100%; overflow-x: auto; border: 1px solid var(--cs-line); border-radius: var(--cs-radius-md); }
+.drift-monthly-table { width: 100%; min-width: 600px; border-collapse: collapse; font-size: 9px; }
+.drift-monthly-table caption { padding: 10px 12px; color: var(--cs-muted); text-align: left; font-size: 8px; }
+.drift-monthly-table th, .drift-monthly-table td { padding: 10px 12px; border-top: 1px solid var(--cs-line); text-align: left; font-variant-numeric: tabular-nums; }
+.drift-monthly-table thead th { color: var(--cs-muted); background: var(--cs-bg-raised); font-size: 8px; font-weight: 700; }
+.drift-monthly-table tbody th { color: var(--cs-paper); font-weight: 650; }
+.drift-monthly-table td { color: var(--cs-muted); }
+.reliability-panel input:focus-visible, .reliability-panel button:focus-visible { outline: 2px solid var(--cs-accent-strong); outline-offset: 2px; }
+
+@media (max-width: 800px) {
+  .risk-coverage-layout { grid-template-columns: 1fr; }
+  .risk-coverage-control { grid-template-columns: 1fr auto; }
+}
+@media (max-width: 620px) {
+  .reliability-panel__heading { flex-direction: column; }
+  .drift-monitor__import { grid-template-columns: 1fr; }
+  .drift-monitor__import > span { grid-column: 1; }
+  .reliability-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .drift-monitor__comparisons { grid-template-columns: 1fr; }
+  .drift-monitor__source { align-items: start; flex-direction: column; }
+}

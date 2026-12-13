@@ -43,7 +43,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (window.usageMeter && !window.usageMeter.canUse(1)) {
                 window.toast.warning(
                     'Daily limit reached',
-                    'Free plan allows 50 analyses per day. See Pricing to upgrade.'
+                    'The current daily analysis limit has been reached. Check the usage meter for reset details.'
                 );
                 return;
             }
@@ -130,7 +130,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (window.usageMeter && !window.usageMeter.canUse(1)) {
                 window.toast.warning(
                     'Daily limit reached',
-                    'Free plan allows 50 analyses per day. See Pricing to upgrade.'
+                    'The current daily analysis limit has been reached. Check the usage meter for reset details.'
                 );
                 return;
             }

@@ -12,27 +12,27 @@
 }
 
 .compare-side {
-  background: rgba(18, 18, 26, 0.92);
-  border: 1px solid rgba(232, 197, 71, 0.22);
+  background: var(--cs-surface, #171a20);
+  border: 1px solid var(--cs-line, rgba(242, 238, 232, .13));
   border-radius: 6px;
   padding: 20px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
 
 .compare-header {
-  font-family: 'Bebas Neue', Impact, sans-serif;
+  font-family: var(--cs-display, Georgia, serif);
   font-size: 1.35rem;
   letter-spacing: 0.06em;
   margin-bottom: 15px;
-  color: #e8c547;
+  color: var(--cs-paper, #f2eee8);
   display: flex;
   align-items: center;
   gap: 10px;
 }
 
 .review-label {
-  background: linear-gradient(135deg, #c9a227, #e8c547);
-  color: #1a1408;
+  background: var(--cs-accent-button, #c13a34);
+  color: #fff;
   padding: 5px 15px;
   border-radius: 4px;
   font-size: 0.75rem;
@@ -40,6 +40,18 @@
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
+
+.comparison-verdict {
+  border: 1px solid var(--cs-line, rgba(242, 238, 232, .13));
+  border-left-width: 4px;
+  background: var(--cs-bg-raised, #111318);
+  color: var(--cs-paper, #f2eee8);
+}
+.comparison-verdict--fresh { border-left-color: var(--cs-positive, #a7cf87); }
+.comparison-verdict--rotten { border-left-color: var(--cs-negative, #ee776d); }
+.comparison-verdict h5 { color: var(--cs-paper, #f2eee8); }
+.comparison-verdict--fresh .progress-bar { background: var(--cs-positive, #a7cf87); }
+.comparison-verdict--rotten .progress-bar { background: var(--cs-negative, #ee776d); }
 
 .result-comparison {
   display: grid;
@@ -49,8 +61,8 @@
 }
 
 .comparison-chart {
-  background: rgba(18, 18, 26, 0.92);
-  border: 1px solid rgba(232, 197, 71, 0.22);
+  background: var(--cs-surface, #171a20);
+  border: 1px solid var(--cs-line, rgba(242, 238, 232, .13));
   border-radius: 6px;
   padding: 1rem 1.25rem 1.25rem;
   text-align: center;
@@ -59,7 +71,7 @@
 
 .comparison-chart h5 {
   font-size: 0.95rem;
-  color: #e8c547;
+  color: var(--cs-paper, #f2eee8);
   margin-bottom: 0.5rem;
   letter-spacing: 0.04em;
 }
@@ -75,8 +87,9 @@
   height: 240px;
 }
 
-.comparison-chart .chart-wrap--pie {
-  height: 240px;
+.comparison-chart .chart-note {
+  color: var(--cs-muted, #a8a9ab);
+  font-size: .75rem;
 }
 
 .comparison-chart .chart-wrap canvas {

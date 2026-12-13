@@ -6,10 +6,15 @@ Weights are **not** stored in git (see `.gitignore`) because `model.safetensors`
 
 ```bash
 make install
-make train          # full 35k train set, ~3 epochs (hours on CPU)
+make preprocess
+make baseline
+make train          # full 34,705 unique-review train split, 3 epochs (hours on CPU)
+make select-inference
+make evaluate
+make evaluate-external
+make evaluate-full-external
 # or quick checkpoint for demos:
 make train-fast     # 2k samples, 1 epoch (~15 min on Apple Silicon)
-make evaluate
 make release-check
 ```
 

@@ -144,14 +144,19 @@
         !!(testMetrics.confidence_intervals && testMetrics.confidence_intervals.f1),
         'make evaluate'
       ),
-      item('tfidf_baseline', 'TF-IDF baseline', !!baselines.tfidf_logistic, 'make baseline'),
+      item(
+        'tfidf_baseline',
+        'All three TF-IDF baselines',
+        !!(baselines.tfidf_logistic && baselines.tfidf_naive_bayes && baselines.tfidf_svm),
+        'make baseline'
+      ),
       item(
         'hypothesis_tests',
         'Hypothesis tests (McNemar + bootstrap)',
         !!(hypothesis && hypothesis.mcnemar),
-        'make hypothesis-tests'
+        'make evaluate'
       ),
-      item('error_csv', 'Error analysis (FP/FN)', !!(artifact && artifact.error_analysis), 'make error-analysis'),
+      item('error_csv', 'Error analysis (FP/FN)', !!(artifact && artifact.error_analysis), 'make evaluate'),
       item('insights_curves', 'ROC / PR / calibration curves', insightsOk, 'make insights-curves'),
       item('calibration_bundle', 'Calibration UI bundle', hasCalibrationJs, 'make insights-curves'),
       item('eda_notebook', 'EDA notebook', true, '', false),

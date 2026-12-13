@@ -134,9 +134,9 @@
       datasets: [
         {
           data: [neg, pos],
-          backgroundColor: ['#c0392b', '#2d8a5e'],
-          borderColor: 'rgba(245, 240, 230, 0.9)',
-          borderWidth: 2,
+          backgroundColor: ['#ee776d', '#a7cf87'],
+          borderColor: '#171a20',
+          borderWidth: 3,
         },
       ],
     };
@@ -172,7 +172,7 @@
           legend: {
             position: 'bottom',
             labels: {
-              color: '#b8b4a8',
+              color: window.CinemaChart ? window.CinemaChart.colors.legend : '#a8a9ab',
               font: { size: 13, weight: '600' },
               usePointStyle: true,
             },

@@ -15,7 +15,7 @@ You do **not** need to read a stack of authors. The same hold-out + encoder + CI
 | What the repo does | Stanford | MIT | Harvard | Oxford | Cambridge |
 |--------------------|----------|-----|---------|--------|-----------|
 | Supervised classification, logistic / NB / SVM | **CS229** | **6.036** | **CS181** | CS **Machine Learning** (Part C) | **1B MLRD** / **Part II MLB** |
-| Train / val / test; test once | CS229 | 6.036 | CS181 | ML Part C | MLRD / MLB |
+| Train / val / test; hold out test for reporting | CS229 | 6.036 | CS181 | ML Part C | MLRD / MLB |
 | TF-IDF, n-grams, text classification | **CS224N** | **6.861** | CS181 | **Computational Linguistics** | **Part II NLP** |
 | Transformers, BERT-style fine-tune | CS224N | **6.S191** | CS287 | Computational Linguistics | Part II NLP |
 | Cross-entropy, softmax | CS229 / CS231N | 6.036 / 6.S191 | CS181 | ML Part C | MLB |
@@ -56,7 +56,7 @@ flowchart TB
     end
 
     subgraph Repo["This capstone"]
-        Prot["70/15/15  test once"]
+        Prot["70/15/15  hold-out test"]
         Enc["TF-IDF + DistilBERT"]
         Inf["Bootstrap + McNemar"]
     end
@@ -86,15 +86,15 @@ flowchart TB
 | Syllabus topic | Instantiation |
 |----------------|---------------|
 | Binary labels \(y\in\{0,1\}\) | Fresh / Rotten |
-| Hold-out generalisation | Test reported **once** |
+| Hold-out generalisation | Test excluded from selection; historical results make reruns reanalyses |
 | Stratified split | 70/15/15, seed 42 |
 | Linear baselines | `baseline_tfidf.py` |
 | Transformer fine-tune | `model_training.py` → `sentiment_model/` |
 | Cross-entropy + AdamW | Hugging Face Trainer |
 | Threshold \(\tau=0.5\) | Equal costs, balanced classes |
 | F1, ROC, confusion rates | `evaluation.json` |
-| Bootstrap 95% CI | `ml_core.py`, \(B=500\) |
-| Paired test of two classifiers | McNemar + bootstrap \(\Delta\) on the **same** 7,500 rows |
+| Bootstrap 95% CI | `ml_core.py`, \(B=2{,}000\) |
+| Paired test of two classifiers | McNemar + bootstrap \(\Delta\) on the **same** 7,440 rows |
 | Saliency | `POST /api/explain` |
 | Retrieval optional | Chroma; **not** fused into logits |
 
@@ -175,24 +175,24 @@ flowchart LR
 
 ---
 
-## T.3 Generalisation protocol (no leakage)
+## T.3 Generalisation protocol
 
 ```mermaid
 flowchart TB
-    D["IMDB 50k labelled reviews"] --> S["Stratify by y · seed 42"]
-    S --> TR["Train 35k — fit θ"]
-    S --> VA["Val 7.5k — select checkpoint / τ"]
-    S --> TE["Test 7.5k — report once"]
+    D["IMDB 49,581 unique reviews"] --> S["Stratify by y · seed 42"]
+    S --> TR["Train 34,705 — fit θ"]
+    S --> VA["Val 7,436 — select checkpoint"]
+    S --> TE["Test 7,440 — final reporting"]
 
     TR --> Fit["DistilBERT + TF-IDF"]
-    VA --> Sel["Best F1 / threshold explorer"]
+    VA --> Sel["Best validation F1"]
     Fit --> Sel
-    Sel --> Once["evaluate on TE a single time"]
-    Once --> CI["Bootstrap 95% CI on TE"]
-    Once --> Test["McNemar on paired TE errors"]
+    Sel --> Eval["evaluate on TE"]
+    Eval --> CI["Bootstrap 95% CI on TE"]
+    Eval --> Test["McNemar on paired TE errors"]
 ```
 
-**Figure T.3.** Hold-out protocol (CS229 / 6.036). The test split estimates risk; it is not a tuning knob. Stratification keeps the 50/50 prior so accuracy is not an artefact of imbalance.
+**Figure T.3.** Hold-out protocol (CS229 / 6.036). The current code excludes test results from model and threshold selection. Earlier repository versions contained test metrics, so evaluating the same split again is a reanalysis rather than a blind confirmation. Stratification keeps the 50/50 prior so accuracy is not an artefact of imbalance.
 
 ---
 
@@ -249,7 +249,7 @@ flowchart LR
     LR --> Comp["Primary nested comparator"]
 ```
 
-**Figure T.5.** TF-IDF + logistic regression is the **pre-registered** CS229/6.036 baseline. Naïve Bayes and a margin SVM are nested comparators; calibrated SVM probabilities make Brier/ECE defined.
+**Figure T.5.** TF-IDF + logistic regression is the fixed primary comparator. Naïve Bayes and a calibrated linear SVM are secondary comparators; probability estimates support Brier/ECE reporting.
 
 ---
 
@@ -373,7 +373,7 @@ flowchart TB
 ```mermaid
 flowchart TB
     TE["Test set  n = 7500"]
-    Draw["Draw n rows with replacement  B = 500  seed 42"]
+    Draw["Resample each class separately  B = 2,000  seed 42"]
     Met["Compute metric m*_b"]
     Q["2.5th and 97.5th percentiles"]
     CI["95% CI  no normality assumption"]
@@ -381,7 +381,7 @@ flowchart TB
     TE --> Draw --> Met --> Q --> CI
 ```
 
-**Figure T.11.** Percentile bootstrap in `ml_core.py` (CS109 / 18.05). The interval is sampling variability of the **test estimator**. \(B=500\) is a compute compromise.
+**Figure T.11.** Class-stratified percentile bootstrap in `backend/evaluation.py`, exposed through `ml_core.py`. Each resample preserves the observed class counts; the interval describes sampling variability of the fixed-model test estimator, not retraining variation.
 
 ---
 
@@ -397,20 +397,20 @@ flowchart TB
 
     subgraph Mc["McNemar  H0: equal error rates"]
         Tab["Discordant  b, c"]
-        Chi["χ² continuity correction"]
-        P1["p ≈ 0.15  not rejected at α = 0.05"]
+        Chi["Exact binomial if n_disc < 25; otherwise corrected χ²"]
+        P1["Report p-value and corrected decision from artifact"]
         Tab --> Chi --> P1
     end
 
     subgraph Bd["Bootstrap difference  H0: Δ = 0"]
         Dlt["Δ acc  Δ F1"]
-        P2["percentile CI includes 0"]
+        P2["paired stratified CI + null-centered p-value"]
         Dlt --> P2
     end
 
     subgraph Mult["Multiple comparisons"]
-        Bon["Bonferroni if >1 baseline"]
-        Eff["Cohen h  odds ratio"]
+        Bon["Bonferroni across 9 tests"]
+        Eff["paired accuracy difference  discordant odds ratio"]
     end
 
     D --> Tab
@@ -421,7 +421,7 @@ flowchart TB
     P2 --> Bon
 ```
 
-**Figure T.12.** Two complementary CS109/18.05 tests. McNemar: do **error patterns** differ? Bootstrap \(\Delta\): does **metric magnitude** differ? On this split both fail to reject at 5%. **Report the tie.**
+**Figure T.12.** McNemar tests paired error rates; the stratified bootstrap estimates accuracy and F1 differences. Report the generated results. Failure to reject a difference does not establish equivalence.
 
 ---
 
@@ -508,7 +508,7 @@ flowchart TB
 1. Show **T.0** — five universities, one stack.  
 2. Protocol **T.3** — hold-out (CS229 / 6.036 / CS181 / Oxford ML / Cambridge MLB).  
 3. Two geometries **T.4** — CS224N / 6.861 / Oxford CL / Cambridge NLP.  
-4. Tests **T.12** — CS109 / 18.05 / Stat 110 / Oxford SB2; say the models are **tied**.  
+4. Tests **T.12** — CS109 / 18.05 / Stat 110 / Oxford SB2; report the effect estimate, interval, and corrected test without calling a non-significant result a tie.
 5. Point to `evaluation.json`.
 
 ---

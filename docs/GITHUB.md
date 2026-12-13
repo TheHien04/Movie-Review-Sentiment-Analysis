@@ -13,7 +13,7 @@ This runs `scripts/verify_github_push.sh` then pytest. The hygiene script **fail
 | Blocked | Why |
 |---------|-----|
 | `.env`, `credentials.json`, `secrets.json` | Secrets |
-| `data/api_keys_registry.json` | Provisioned API keys |
+| `data/api_keys_registry.json` | Local API-key registry metadata; never commit |
 | `data/raw/*.csv` | Full IMDB (~65 MB) — regenerate with `make preprocess` |
 | `*.safetensors`, `*.pth`, `*.bin` | Model weights |
 | `venv/`, `node_modules/`, `__pycache__/` | Local tooling |
@@ -26,7 +26,7 @@ Also enable **GitHub Secret Scanning** + **Dependabot** in repo Settings → Sec
 | Safe to commit | Keep local / regenerate |
 |----------------|-------------------------|
 | Code, tests, docs, CI workflows | `.env` (copy from `.env.example`) |
-| `data/samples/*.csv` (5 rows) | `data/raw/{train,val,test}.csv` via `make preprocess` |
+| `data/samples/*.csv` (20 rows total) | `data/raw/{train,val,test}.csv` via `make preprocess` |
 | Tokenizer config in `sentiment_model/` | `sentiment_model/*.safetensors` after `make train` |
 | `artifacts/results/evaluation.json` (optional) | `artifacts/mlruns/`, `wandb/`, `logs/` |
 | `Images/` UI screenshots | `data/feast/*.parquet` via `make feast-materialize` |
@@ -44,6 +44,7 @@ Forks get green CI without Docker Hub secrets.
 
 ```bash
 export SECRET_KEY=$(python -c "import secrets; print(secrets.token_hex(32))")
+export APP_ENV=production
 export FLASK_ENV=production
 export DEBUG=False
 export RATE_LIMIT_ENABLED=True

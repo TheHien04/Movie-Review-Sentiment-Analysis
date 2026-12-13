@@ -1,19 +1,27 @@
-.PHONY: venv install serve serve-prod serve-fastapi test train train-fast evaluate baseline error-analysis capstone premium preprocess lint pre-commit download-data release-check lock-deps hypothesis-tests ablation ablation-quick eda eda-errors eda-comparison eda-llm notebooks aspect-train v2-setup log-capstone rag-index lora-train lora-quick mlflow-ui modern-stack frontend-react-build llm-baseline k8s-validate helm-template silicon-valley feast-materialize e2e-playwright kind-up k8s-apply-istio helm-us-east helm-eu-west silicon-valley-100
+.PHONY: venv install install-integrations serve serve-prod serve-fastapi test train train-fast select-inference evaluate evaluate-external evaluate-full-external baseline capstone premium preprocess lint pre-commit download-data release-check lock-deps ablation ablation-quick eda eda-errors eda-comparison eda-llm notebooks aspect-train v2-setup log-capstone rag-index lora-train lora-quick mlflow-ui modern-stack frontend-react-build llm-baseline k8s-validate helm-template silicon-valley feast-materialize e2e-playwright kind-up k8s-apply-istio helm-us-east helm-eu-west silicon-valley-100
+
+PYTHON ?= $(shell for candidate in python3.13 python3.12 python3.11; do command -v $$candidate && exit 0; done; command -v python3)
 
 venv:
-	python3 -m venv venv
+	@if [ -x venv/bin/python ] && venv/bin/python -c 'import sys; raise SystemExit(sys.version_info < (3, 11))'; then \
+		echo "Using existing Python 3.11+ environment"; \
+	else \
+		rm -rf venv; "$(PYTHON)" -m venv venv; \
+	fi
 
 install: venv
 	./venv/bin/pip install -U pip
-	./venv/bin/pip install -r backend/requirements.txt
-	./venv/bin/pip install -r scripts/requirements-train.txt
+	./venv/bin/pip install -e ".[api,dev,notebooks,production,test,train]"
+
+install-integrations: venv
+	./venv/bin/pip install -e ".[integrations]"
 
 serve:
 	HUB_MODEL_FALLBACK=$${HUB_MODEL_FALLBACK:-distilbert-base-uncased-finetuned-sst-2-english} \
 	RATE_LIMIT_ENABLED=False ./venv/bin/python backend/app.py
 
 serve-prod:
-	HUB_MODEL_FALLBACK=$${HUB_MODEL_FALLBACK:-distilbert-base-uncased-finetuned-sst-2-english} \
+	APP_ENV=production FLASK_ENV=production \
 	RATE_LIMIT_ENABLED=$${RATE_LIMIT_ENABLED:-True} \
 	./venv/bin/gunicorn -c backend/gunicorn.conf.py backend.app:app
 
@@ -37,7 +45,7 @@ modern-stack: rag-index lora-quick
 	@echo "Modern stack artifacts ready. Run: make serve-prod & make serve-fastapi"
 
 frontend-react-build:
-	cd frontend-react && npm install && npm run build
+	cd frontend-react && npm ci && npm run build
 	@echo "React SPA → frontend-react/dist (serve at /modern/)"
 
 llm-baseline:
@@ -60,7 +68,7 @@ feast-materialize:
 	./venv/bin/python scripts/feast_materialize.py
 
 e2e-playwright:
-	cd e2e && npm install && npx playwright install chromium && npm test
+	cd e2e && npm ci && npx playwright install chromium && npm test
 
 kind-up:
 	kind create cluster --name cinesentiment --config deploy/kind/cluster.yaml || true
@@ -77,10 +85,10 @@ helm-eu-west:
 	helm upgrade --install cinesentiment-eu deploy/helm/cinesentiment -f deploy/helm/cinesentiment/values-eu-west.yaml
 
 silicon-valley: frontend-react-build llm-baseline k8s-validate test
-	@echo "v2.2 Silicon Valley stack ready (>90% checklist)"
+	@echo "Selected optional integration checks completed."
 
 silicon-valley-100: feast-materialize frontend-react-build llm-baseline k8s-validate helm-template test
-	@echo "v2.3 FAANG-complete stack ready (100% checklist)"
+	@echo "Selected optional integration checks completed."
 
 test:
 	HUB_MODEL_FALLBACK=distilbert-base-uncased-finetuned-sst-2-english \
@@ -96,9 +104,21 @@ train:
 train-fast:
 	./venv/bin/python scripts/model_training.py --epochs 1 --max-train-rows 2000 --seed 42
 
+select-inference:
+	./venv/bin/python scripts/select_inference_policy.py
+
 evaluate:
 	./venv/bin/python scripts/evaluate_model.py
 	$(MAKE) dataset-info
+
+evaluate-external:
+	./venv/bin/python scripts/evaluate_external.py
+
+evaluate-full-external:
+	./venv/bin/python scripts/evaluate_cornell_full_reviews.py
+
+seed-sensitivity:
+	./venv/bin/python scripts/evaluate_seed_sensitivity.py
 
 dataset-info:
 	./venv/bin/python -c "import json; from pathlib import Path; from backend.ml_core import dataset_summary, default_train_path, default_val_path, default_test_path, ARTIFACTS_DIR; r=dataset_summary(default_train_path(), default_val_path(), default_test_path()); p=ARTIFACTS_DIR/'dataset_info.json'; p.parent.mkdir(parents=True, exist_ok=True); json.dump(r, open(p,'w'), indent=2); print('Wrote', p)"
@@ -108,12 +128,6 @@ insights-curves:
 
 baseline:
 	./venv/bin/python scripts/baseline_tfidf.py
-
-error-analysis:
-	./venv/bin/python scripts/error_analysis.py
-
-hypothesis-tests:
-	./venv/bin/python scripts/hypothesis_tests.py
 
 ablation:
 	./venv/bin/python scripts/ablation_study.py
@@ -142,8 +156,20 @@ sync-docs:
 repair-json:
 	./venv/bin/python scripts/repair_json_artifacts.py
 
-# Full capstone pipeline: baseline → train → evaluate → error export → curves → hypothesis tests → tests
-capstone: baseline train evaluate error-analysis insights-curves hypothesis-tests sync-docs test release-check log-capstone
+# One final evaluation creates metrics, model comparisons, curves, and error examples.
+capstone:
+	$(MAKE) preprocess
+	$(MAKE) baseline
+	$(MAKE) train
+	$(MAKE) select-inference
+	$(MAKE) evaluate
+	$(MAKE) evaluate-external
+	$(MAKE) evaluate-full-external
+	$(MAKE) insights-curves
+	$(MAKE) sync-docs
+	$(MAKE) test
+	$(MAKE) release-check
+	$(MAKE) log-capstone
 	@echo "Capstone pipeline complete."
 
 log-capstone:
@@ -158,8 +184,8 @@ lock-deps:
 	@echo "Wrote requirements-lock.txt"
 
 lint:
-	./venv/bin/python -m compileall backend scripts tests
-	@command -v flake8 >/dev/null 2>&1 && flake8 backend/ scripts/ tests/ --max-line-length=127 --count --select=E9,F63,F7,F82 || true
+	PYTHONPYCACHEPREFIX=venv/.pycache ./venv/bin/python -m compileall backend scripts tests
+	./venv/bin/flake8 backend/ scripts/ tests/ --max-line-length=127 --count --select=E9,F63,F7,F82
 
 pre-commit:
 	pre-commit run --all-files
@@ -174,8 +200,19 @@ v2-setup: aspect-train
 	@echo "v2.0 ML aspect classifier trained."
 
 release-check:
-	@test -f artifacts/results/evaluation.json || (echo "Missing artifacts/results/evaluation.json — run: make train && make evaluate" && exit 1)
+	@test -f artifacts/results/evaluation.json || (echo "Missing artifacts/results/evaluation.json — run: make baseline, make train, make select-inference, then make evaluate" && exit 1)
+	@test -f artifacts/results/inference_policy.json || (echo "Missing validation-selected inference policy — run: make select-inference" && exit 1)
+	@test -f artifacts/results/inference_strategy_validation.json || (echo "Missing inference strategy validation report — run: make select-inference" && exit 1)
+	@test -f artifacts/results/external_evaluation_rotten_tomatoes.json || (echo "Missing Rotten Tomatoes transfer report — run: make evaluate-external" && exit 1)
+	@test -f artifacts/results/external_evaluation_cornell_full_reviews.json || (echo "Missing Cornell full-review transfer report — run: make evaluate-full-external" && exit 1)
+	@test -f data/raw/data_manifest.json || (echo "Missing data manifest — run: make preprocess" && exit 1)
 	@test -f sentiment_model/model.safetensors -o -f sentiment_model/pytorch_model.bin || (echo "Missing model weights in sentiment_model/ — run: make train" && exit 1)
+	@test -f sentiment_model/training_manifest.json || (echo "Missing training manifest in sentiment_model/ — run: make train" && exit 1)
+	@test -f artifacts/results/baselines/manifest.json || (echo "Missing baseline manifest — run: make baseline" && exit 1)
+	@test -f artifacts/results/baselines/tfidf_logistic.joblib || (echo "Missing TF-IDF logistic model — run: make baseline" && exit 1)
+	@test -f artifacts/results/baselines/tfidf_naive_bayes.joblib || (echo "Missing TF-IDF Naive Bayes model — run: make baseline" && exit 1)
+	@test -f artifacts/results/baselines/tfidf_svm.joblib || (echo "Missing TF-IDF SVM model — run: make baseline" && exit 1)
+	./venv/bin/python scripts/check_release_artifacts.py
 	@echo "Release artifacts OK"
 
 github-check: ## Pre-push: hygiene script + tests (run before git push)

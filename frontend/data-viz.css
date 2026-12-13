@@ -1,70 +1,60 @@
-/**
- * Professional data-viz & tables (overrides legacy purple / white table styles)
- */
-
-/* —— Evaluation metric tiles —— */
+/* Shared chart and data-table structure. Colors come from app-theme.css tokens. */
 .eval-grid .metric-card {
-  background: rgba(18, 18, 26, 0.95) !important;
-  border: 1px solid rgba(201, 162, 39, 0.28) !important;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35) !important;
-  color: var(--cinema-cream, #f5f0e6) !important;
-  border-radius: 8px !important;
-  padding: 1.25rem 1.5rem !important;
-  min-width: 120px;
-  cursor: default;
+  min-width: 0;
+  padding: 1rem 0.75rem;
+  border: 1px solid var(--cs-line, rgba(242, 238, 232, .13));
+  border-radius: var(--cs-radius-sm, 5px);
+  background: var(--cs-surface, #171a20);
+  color: var(--cs-paper, #f2eee8);
+  text-align: center;
 }
 
-.eval-grid .metric-card > div:first-child {
-  color: var(--cinema-muted, #9ca3af) !important;
-  font-size: 0.72rem !important;
-  letter-spacing: 0.08em;
+.eval-grid .metric-card > div:first-child,
+.dataset-stats-cards .metric-card > div:first-child {
+  color: var(--cs-muted, #a8a9ab);
+  font-size: .72rem;
+  letter-spacing: .06em;
 }
 
-.eval-grid .metric-card strong {
-  color: #e8c547 !important;
-  font-size: 1.65rem !important;
-  text-shadow: none !important;
+.eval-grid .metric-card strong,
+.stats-grid dd {
+  color: var(--cs-accent-strong, #f06b5e);
+  font-variant-numeric: tabular-nums;
 }
 
-.eval-grid .dataset-info-section,
-.eval-grid .metrics-section,
-.eval-grid .confusion-section,
-.eval-grid .charts-section,
-.eval-grid .summary-section,
-.eval-grid .metrics-comparison-section {
-  background: rgba(18, 18, 26, 0.92) !important;
-  border: 1px solid rgba(201, 162, 39, 0.22) !important;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4) !important;
-}
-
-/* Chart containers — prevent clipped pie */
-.chart-card,
-.eval-grid canvas {
-  max-width: 100%;
+.eval-grid > .dataset-info-section,
+.eval-grid > .metrics-section,
+.eval-grid > .confusion-section,
+.eval-grid > .charts-section,
+.eval-grid > .summary-section,
+.eval-grid > .metrics-comparison-section {
+  border-color: var(--cs-line, rgba(242, 238, 232, .13));
+  background: var(--cs-surface, #171a20);
 }
 
 .chart-card {
-  background: rgba(5, 5, 8, 0.35) !important;
-  border: 1px solid rgba(201, 162, 39, 0.15) !important;
-  border-radius: 8px !important;
-  padding: 1.25rem !important;
-  min-height: 0 !important;
-  overflow: visible !important;
-  display: block !important;
+  min-height: 0;
+  overflow: visible;
+  padding: 1rem;
+  border: 1px solid var(--cs-line, rgba(242, 238, 232, .13));
+  border-radius: var(--cs-radius-sm, 5px);
+  background: var(--cs-bg-raised, #111318);
 }
 
-/* Fixed-size box so Chart.js responsive pie actually draws slices */
+.chart-card,
+.eval-grid canvas { max-width: 100%; }
+
 .chart-wrap--pie {
   position: relative;
   width: 100%;
-  max-width: 380px;
-  height: 260px;
-  margin: 0 auto 0.75rem;
+  max-width: 360px;
+  height: 250px;
+  margin: 0 auto .75rem;
 }
 
 .chart-wrap--pie canvas,
 .chart-wrap--bar {
-  display: block !important;
+  display: block;
   width: 100% !important;
   height: 100% !important;
   max-width: 100%;
@@ -78,287 +68,148 @@
 }
 
 #metrics-comparison-chart,
-#dataset-split-chart {
-  min-height: 220px;
+#dataset-split-chart { min-height: 220px; }
+
+.summary-box {
+  border: 1px solid color-mix(in srgb, var(--cs-accent, #e6544b) 24%, transparent);
+  background: color-mix(in srgb, var(--cs-accent, #e6544b) 6%, var(--cs-surface, #171a20));
 }
 
-/* Controls — cinema, not purple */
+.summary-stat {
+  border: 1px solid var(--cs-line, rgba(242, 238, 232, .13));
+  background: var(--cs-bg-raised, #111318);
+  color: var(--cs-paper, #f2eee8);
+}
+
+.summary-stat .label,
+.dataset-stats-cards .metric-card > div:first-child,
+.stats-grid dt {
+  color: var(--cs-muted, #a8a9ab);
+}
+
+.cm-table {
+  border: 1px solid var(--cs-line, rgba(242, 238, 232, .13));
+  background: var(--cs-bg-raised, #111318);
+}
+
+.cm-table th {
+  background: color-mix(in srgb, var(--cs-paper, #f2eee8) 5%, var(--cs-surface, #171a20));
+  color: var(--cs-paper, #f2eee8);
+}
+
 .btn-soft,
 .btn-export {
-  background: transparent !important;
-  color: #e8c547 !important;
-  border: 1px solid rgba(201, 162, 39, 0.45) !important;
-  border-radius: 4px !important;
-  box-shadow: none !important;
-  backdrop-filter: none !important;
-  font-weight: 600 !important;
-  font-size: 0.85rem !important;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.btn-export {
-  background: linear-gradient(135deg, #9a7b2a, #e8c547) !important;
-  color: #1a1408 !important;
-  border: none !important;
-  width: 100%;
-  padding: 0.75rem !important;
+  border: 1px solid var(--cs-line, rgba(242, 238, 232, .13));
+  border-radius: var(--cs-radius-sm, 5px);
+  background: transparent;
+  color: var(--cs-paper, #f2eee8);
+  box-shadow: none;
+  font-weight: 600;
+  text-transform: none;
 }
 
 .btn-soft:hover,
 .btn-export:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 16px rgba(201, 162, 39, 0.25) !important;
+  border-color: var(--cs-accent, #e6544b);
+  background: var(--cs-accent-soft, rgba(230, 84, 75, .13));
 }
 
-.btn-soft:hover {
-  background: rgba(201, 162, 39, 0.1) !important;
-  color: #f5d76e !important;
-}
-
-#threshold-slider {
-  accent-color: #c9a227 !important;
+.btn-export {
   width: 100%;
-  max-width: 280px;
+  padding: .75rem;
+  background: var(--cs-accent-button, #c13a34);
+  color: #fff;
 }
 
+#threshold-slider { width: 100%; max-width: 280px; accent-color: var(--cs-accent, #e6544b); }
 #threshold-value,
-.summary-value {
-  color: #e8c547 !important;
-}
+.summary-value { color: var(--cs-accent-strong, #f06b5e); }
 
-.summary-box {
-  background: rgba(5, 5, 8, 0.4) !important;
-  border: 1px solid rgba(201, 162, 39, 0.2) !important;
-}
-
-.summary-stat {
-  background: rgba(18, 18, 26, 0.9) !important;
-  border: 1px solid rgba(201, 162, 39, 0.15) !important;
-  color: #f5f0e6 !important;
-}
-
-.summary-stat .label {
-  color: #9ca3af !important;
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-}
-
-.cm-table {
-  background: rgba(5, 5, 8, 0.5) !important;
-  border: 1px solid rgba(201, 162, 39, 0.2) !important;
-}
-
-.cm-table th {
-  background: rgba(201, 162, 39, 0.12) !important;
-  color: #f5f0e6 !important;
-}
-
-/* Model comparison table — avoid clipped ROC-AUC column */
 #model-comparison-table.table-wrap {
+  max-width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
-  max-width: 100%;
 }
 
-#model-comparison-table .cm-table {
-  width: 100%;
-  min-width: 520px;
-  font-size: 0.88rem;
-}
-
+#model-comparison-table .cm-table { width: 100%; min-width: 520px; font-size: .88rem; }
 #model-comparison-table .cm-table th,
-#model-comparison-table .cm-table td {
-  white-space: nowrap;
-  padding: 0.5rem 0.65rem;
-}
+#model-comparison-table .cm-table td { padding: .5rem .65rem; white-space: nowrap; }
 
 #model-comparison-section .chart-note a {
-  color: #e8c547;
+  color: var(--cs-accent-strong, #f06b5e);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 
-#model-comparison-section .chart-note a:hover {
-  color: #f5f0e6;
-}
-
-/* —— Dataset stats cards —— */
 .dataset-stats-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 0.75rem;
   width: 100%;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: .75rem;
 }
 
-.dataset-stats-cards .metric-card {
-  text-align: center;
-  padding: 0.85rem 0.65rem;
-  min-height: auto;
-}
+.dataset-stats-cards .metric-card { min-height: auto; padding: .85rem .65rem; text-align: center; }
+.dataset-stats-cards .metric-card strong { display: block; font-variant-numeric: tabular-nums; }
 
-.dataset-stats-cards .metric-card > div:first-child {
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #9ca3af;
-  margin-bottom: 0.35rem;
-}
-
-.dataset-stats-cards .metric-card strong {
-  font-size: 1.35rem;
-  display: block;
-}
-
-/* —— Dataset stats list (legacy) —— */
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 0.75rem 1.5rem;
+  gap: .75rem 1.5rem;
 }
 
-.stats-grid dt {
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #9ca3af;
-  margin: 0;
-}
+.stats-grid dt { margin: 0; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; }
+.stats-grid dd { margin: .15rem 0 0; font-size: 1.1rem; font-weight: 600; }
 
-.stats-grid dd {
-  margin: 0.15rem 0 0;
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: #e8c547;
-}
-
-/* —— Sample table (dark, readable) —— */
 #sample-table {
   width: 100%;
-  border-collapse: collapse;
-  background: rgba(12, 12, 18, 0.95) !important;
-  border: 1px solid rgba(201, 162, 39, 0.22) !important;
-  border-radius: 8px;
   overflow: hidden;
-  font-size: 0.9rem;
-  box-shadow: none !important;
+  border: 1px solid var(--cs-line, rgba(242, 238, 232, .13));
+  border-collapse: collapse;
+  border-radius: var(--cs-radius-sm, 5px);
+  background: var(--cs-bg-raised, #111318);
+  font-size: .9rem;
 }
 
 #sample-table th {
-  background: rgba(201, 162, 39, 0.12) !important;
-  color: #f5f0e6 !important;
-  font-weight: 600;
+  padding: .75rem 1rem;
+  border-bottom: 1px solid var(--cs-line, rgba(242, 238, 232, .13));
+  background: color-mix(in srgb, var(--cs-paper, #f2eee8) 5%, var(--cs-surface, #171a20));
+  color: var(--cs-paper, #f2eee8);
+  font-size: .72rem;
+  letter-spacing: .06em;
+  text-align: left;
   text-transform: uppercase;
-  font-size: 0.72rem;
-  letter-spacing: 0.06em;
-  padding: 0.75rem 1rem;
-  border-bottom: 1px solid rgba(201, 162, 39, 0.2);
 }
 
 #sample-table td {
-  color: #d1cdc4 !important;
-  padding: 0.85rem 1rem;
-  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
-  vertical-align: top;
+  padding: .85rem 1rem;
+  border-bottom: 1px solid var(--cs-line, rgba(242, 238, 232, .13));
+  color: var(--cs-paper, #f2eee8);
   line-height: 1.5;
+  vertical-align: top;
 }
 
-#sample-table tr:last-child td {
-  border-bottom: none;
-}
-
-#sample-table tr:hover td {
-  background: rgba(201, 162, 39, 0.06);
-}
-
-.label-fresh {
-  color: #3dd68c;
-  font-weight: 600;
-}
-
-.label-rotten {
-  color: #ff6b6b;
-  font-weight: 600;
-}
+#sample-table tbody tr:hover { background: color-mix(in srgb, var(--cs-accent, #e6544b) 7%, transparent); }
+.label-fresh { color: var(--cs-positive, #a7cf87); font-weight: 600; }
+.label-rotten { color: var(--cs-negative, #ee776d); font-weight: 600; }
 
 .sample-controls .badge,
 .pager .badge {
-  background: rgba(201, 162, 39, 0.12) !important;
-  color: #e8c547 !important;
-  border: 1px solid rgba(201, 162, 39, 0.25);
+  border: 1px solid var(--cs-line, rgba(242, 238, 232, .13));
   border-radius: 4px;
-  padding: 0.35rem 0.65rem;
-  font-weight: 600;
+  background: var(--cs-accent-soft, rgba(230, 84, 75, .13));
+  color: var(--cs-accent-strong, #f06b5e);
 }
 
 .dataset-stats-section .section-desc,
-.charts-section .section-desc {
-  font-size: 0.9rem;
-  color: #9ca3af !important;
-}
+.charts-section .section-desc,
+.chart-note { color: var(--cs-muted, #a8a9ab); }
+.chart-note { margin-top: .5rem; font-size: .8rem; font-style: italic; }
 
-.chart-note {
-  font-size: 0.8rem;
-  color: #9ca3af;
-  font-style: italic;
-  margin-top: 0.5rem;
-}
-
-/* —— Responsive —— */
 @media (max-width: 640px) {
-  .eval-grid .metric-card {
-    padding: 0.85rem 1rem !important;
-    min-width: 0;
-  }
-
-  .eval-grid .metric-card strong {
-    font-size: 1.3rem !important;
-  }
-
-  .chart-wrap--pie {
-    max-width: 100%;
-    height: 220px;
-  }
-
-  .chart-wrap--bar {
-    height: 200px;
-  }
-
-  .dataset-stats-cards {
-    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  }
-
-  .stats-grid {
-    grid-template-columns: 1fr;
-  }
-
-  #sample-table {
-    font-size: 0.8rem;
-  }
-
-  #sample-table th,
-  #sample-table td {
-    padding: 0.55rem 0.65rem;
-  }
-
-  .sample-controls {
-    flex-direction: column;
-    gap: 0.5rem;
-  }
-
-  .pager {
-    flex-wrap: wrap;
-    gap: 0.5rem;
-  }
-
-  .pager-right {
-    width: 100%;
-    justify-content: center;
-  }
-
-  #model-comparison-table .cm-table {
-    min-width: 400px;
-    font-size: 0.78rem;
-  }
+  .eval-grid .metric-card { min-width: 0; padding: .85rem .6rem; }
+  .eval-grid .metric-card strong { font-size: 1.3rem; }
+  .chart-wrap--pie { max-width: 100%; height: 220px; }
+  .chart-wrap--bar { height: 200px; }
+  .dataset-stats-cards { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); }
 }

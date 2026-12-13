@@ -28,7 +28,7 @@ Background for the **task** (movie-review sentiment). Methods follow the Stanfor
 
 | Topic | Role here |
 |-------|-----------|
-| IMDB labelled reviews | Source dataset (`datasets.load_dataset("imdb")`) |
+| IMDB labelled reviews | Source dataset (`datasets.load_dataset("stanfordnlp/imdb")`) |
 | BERT-family encoders | DistilBERT fine-tune (CS224N / 6.S191) |
 | Classical text classifiers | TF-IDF + logistic / NB / SVM (CS229 / 6.036) |
 | Opinion mining as a task | Binary Fresh / Rotten |
@@ -40,13 +40,14 @@ Live explainability is **input × gradient** (CS231N-style saliency), not LIME/S
 | Split | Share (per class) | File | Purpose |
 |-------|-------------------|------|---------|
 | Train | 70 % | `data/raw/train.csv` | Fit model parameters only |
-| Validation | 15 % | `data/raw/val.csv` | Threshold tuning, early stopping |
-| Test | 15 % | `data/raw/test.csv` | **Final** reporting (touched once) |
+| Validation | 15 % | `data/raw/val.csv` | Select the best checkpoint by F1; inspect validation metrics |
+| Test | 15 % | `data/raw/test.csv` | Final reporting and fixed paired comparisons; not used for model or threshold selection in the current pipeline |
 
-- **Source:** IMDB via Hugging Face `datasets.load_dataset("imdb")`.
-- **Preprocessing:** HTML tag removal; stratified split by label (`scripts/data_preprocessing.py`, seed = 42).
-- **Class balance:** The original IMDB set is balanced (50/50); stratified splitting preserves this.
+- **Source:** IMDb via Hugging Face [`stanfordnlp/imdb`](https://huggingface.co/datasets/stanfordnlp/imdb), pinned to revision `e6281661ce1c48d982bc483cf8a173c1bbeb5d31` in `scripts/data_preprocessing.py`.
+- **Preprocessing:** HTML tag removal, exact normalized duplicate removal, then stratified split by label (`scripts/data_preprocessing.py`, seed = 42). The 50,000 source rows produce 49,581 unique rows; the split sizes are 34,705 / 7,436 / 7,440.
+- **Class balance:** The source is balanced; duplicate removal leaves the split near-balanced. Exact class counts are recorded in `data/raw/data_manifest.json`.
 - **No mock metrics** in the API: endpoints return HTTP 404/503 when data or weights are missing.
+- Earlier repository versions contained test metrics. Re-evaluating this same split is therefore a reanalysis, not a blind confirmatory test; confirmatory claims require a new untouched holdout or external dataset.
 
 ### 3.1 Exploratory Data Analysis
 
@@ -54,13 +55,13 @@ Three Jupyter notebooks support the written report (`make notebooks` exports HTM
 
 | Notebook | Content |
 |----------|---------|
-| `01_eda_imdb.ipynb` | Class balance, text/token length, vocabulary, word clouds, Jaccard overlap, data quality |
-| `02_error_analysis.ipynb` | FP/FN counts, confidence on errors, defense examples, `error_defense_samples.csv` |
-| `03_model_comparison.ipynb` | DistilBERT vs TF-IDF baselines (+ optional LoRA), bootstrap CI, McNemar, comparison charts |
+| `01_eda_imdb.ipynb` | Training-only class balance, text/token length, vocabulary, word clouds, Jaccard overlap, data quality |
+| `02_error_analysis.ipynb` | Validation FP/FN patterns, confidence on errors, exploratory examples |
+| `03_model_comparison.ipynb` | Validation comparison for DistilBERT, TF-IDF, and optional LoRA; final test inference is summarized from the evaluation artifact |
 
 `01_eda_imdb.ipynb` specifically provides:
 
-- Class-distribution bar charts across all splits
+- Class-distribution and text-exploration charts using the training split only
 - Text-length and word-count distributions by class
 - Token-length analysis (showing truncation impact at 256 tokens)
 - Top unigrams and bigrams per class
@@ -72,11 +73,11 @@ Three Jupyter notebooks support the written report (`make notebooks` exports HTM
 
 ### 4.1 Primary: DistilBERT
 
-- **Architecture:** `distilbert-base-uncased` + sequence classification head (2 labels).
+- **Architecture:** `distilbert-base-uncased` + sequence classification head (2 labels), initialized from pinned revision `12040accade4e8a0f71eabdb258fecc2e7e948be`. Overrides through `BASE_MODEL_REVISION` must also be full commit SHAs.
 - **Loss:** Cross-entropy on training labels.
-- **Sequence length:** `MAX_SEQUENCE_LENGTH` (default 256, env var) — same truncation in training, evaluation, and API inference.
+- **Input contract:** Training uses 256-token inputs. At inference, API and offline evaluation first truncate each review to the configured `MAX_TEXT_LENGTH` character limit (default 10,000), then strip leading and trailing whitespace. A validation-only selector chooses single-window truncation or mean probabilities across overlapping 256-token windows (current stride: 128); the selected policy is reused by evaluation and the API.
 - **Decision rule:** \(\hat{y} = \mathbb{1}[P(y{=}1) \geq \tau]\), default \(\tau = 0.5\).
-- **Optimizer:** AdamW, weight decay 0.01, linear warmup.
+- **Optimizer:** AdamW, weight decay 0.01, linear scheduler with 10% warmup.
 
 ### 4.2 Baselines (identical splits, same pre-processing)
 
@@ -86,7 +87,21 @@ Three Jupyter notebooks support the written report (`make notebooks` exports HTM
 | TF-IDF + Multinomial Naive Bayes | `alpha=1.0` (Laplace smoothing) |
 | TF-IDF + Linear SVM | `CalibratedClassifierCV(LinearSVC, cv=3)` for probability estimates |
 
-All baselines are trained and evaluated by `scripts/baseline_tfidf.py`; results are merged into `artifacts/results/evaluation.json` under `baselines.*`.
+`scripts/baseline_tfidf.py` fits each baseline on train only. `scripts/evaluate_model.py` evaluates all frozen models on validation and test and writes `baselines.*` into the evaluation artifact.
+
+After the best checkpoint is frozen, `make select-inference` compares single-window truncation with the mean probability over overlapping 256-token windows (stride 128) on validation only. Both candidates use the API character cap and whitespace cleanup. It chooses the strategy with higher validation F1; exact ties keep the lower-cost single window. The resulting policy is bound to the model, validation-file hashes, and input preprocessing contract; serving falls back to single-window inference if that contract is stale, while evaluation refuses to use a stale policy. The final test set is not used to choose this inference policy.
+
+### 4.3 External transfer evaluation
+
+`make evaluate-external` runs the frozen IMDb-trained models on only the test partition of the Cornell Rotten Tomatoes sentence-polarity corpus. The Hub dataset is pinned to revision `aa13bc287fa6fcab6daf52f0dfb9994269ffea28`; the test partition contains 1,066 processed snippets, while the original corpus has 5,331 positive and 5,331 negative snippets. [Cornell's distribution page](https://www.cs.cornell.edu/people/pabo/movie-review-data/) identifies the corpus and its version; the [Hugging Face dataset card](https://huggingface.co/datasets/cornell-movie-review-data/rotten_tomatoes) documents the current split sizes.
+
+This is a secondary transfer check, not part of the primary IMDb result. The script scores only the external test partition; it does not use external train or validation examples or tune a threshold. It checks for exact text overlap with every IMDb split and writes a separate `artifacts/results/external_evaluation_rotten_tomatoes.json`. It stores hashes and aggregate metrics, not review text. The Hub currently lists the dataset license as unknown, so the repository does not bundle the corpus or its text.
+
+### 4.4 Full-document archive transfer check
+
+`make evaluate-full-external` evaluates the frozen models on Cornell polarity v2.0: 2,000 processed full-document reviews, balanced 1,000/1,000. Cornell's [distribution page](https://www.cs.cornell.edu/people/pabo/movie-review-data/) and [v2.0 README](https://www.cs.cornell.edu/people/pabo/movie-review-data/poldata.README.2.0.txt) identify the corpus; the README describes its source as the IMDb archive of rec.arts.movies.reviews and cites [Pang and Lee (ACL 2004)](https://www.cs.cornell.edu/home/llee/papers/cutsent.home.html). The downloader verifies the official archive against a pinned SHA-256; raw review text stays local and is excluded from git.
+
+This is external transfer evidence, not a replacement for the primary IMDb result. Labels were assigned by an automatic rating extraction/classification system rather than independent manual sentiment annotation; Cornell warns that rating expressions other than the one used to assign a label may remain in a review. The selected inference policy averages probabilities over every overlapping window and checks exact document overlap against each IMDb split. The archive result is kept separate from both other reports. During this development run, truncation-only results were inspected before windowing was selected on IMDb validation, so the updated archive score is a follow-up analysis, not blind confirmation.
 
 ## 5. Evaluation Metrics
 
@@ -107,28 +122,42 @@ On a held-out split with true labels \(y_i\) and predicted labels \(\hat{y}_i\):
 
 ### 5.1 Bootstrap Confidence Intervals
 
-- **Method:** Percentile bootstrap (500 resamples, seed = 42) on the evaluation split.
-- **Reported:** 95 % CI (2.5th and 97.5th percentiles) for each metric.
-- **Implementation:** `backend/ml_core.py` → exposed via `/api/metrics?recompute=true`.
+- **Method:** Class-stratified percentile bootstrap (2,000 resamples, seed = 42), keeping the observed class counts fixed.
+- **Operating-point metrics:** resample the observed correct/incorrect outcomes within each true class to estimate uncertainty in accuracy, precision, recall, and F1 at the fixed 0.5 threshold.
+- **Ranking and probability scores:** resample held-out rows within each true class for ROC-AUC, average precision, Brier score, log loss, and 10-bin ECE. Both classes therefore occur in every replicate, while each replicate retains the test split's class balance.
+- **Interpretation:** these are conditional intervals for a fixed trained model on this evaluation sample. They do not include variation from retraining, a different split, or a changed deployment prevalence. ECE is tied to the stated 10 equal-width bins.
+- **Implementation:** `backend/evaluation.py` supplies the metrics and bootstrap routines; `scripts/evaluate_model.py` writes the primary report. The API's on-demand threshold-metric interval uses the lighter operating-point routine.
 
 ### 5.2 Calibration
 
 - Reliability diagram (10 bins) comparing predicted probability vs. observed frequency.
 - Brier score and ECE reported alongside discrimination metrics.
 - Generated by `scripts/evaluate_model.py`.
+- Brier score and log loss are proper probability scores, not pure measures of calibration on their own. ECE is reported with its fixed binning rule because changing the number or width of bins can change its estimate.
+
+### 5.3 Evaluation practice references
+
+- [scikit-learn: tuning the decision threshold](https://scikit-learn.org/stable/modules/classification_threshold.html) separates probability estimation from the downstream decision rule and warns against tuning on training data. This project freezes the 0.5 decision threshold and selects the inference window strategy on validation only.
+- [scikit-learn: probability calibration](https://scikit-learn.org/stable/modules/calibration.html) documents reliability diagrams and explains that Brier/log-loss scores combine calibration, resolution, and outcome uncertainty; the project reports them as probability scores rather than claiming either is a pure calibration statistic.
+- [Hugging Face Evaluate: considerations for model evaluation](https://huggingface.co/docs/evaluate/considerations) recommends documenting metric limitations and testing meaningful subsets. This project keeps the IMDb result separate from two transfer corpora and records their annotation and domain limitations.
+- [NIST AI RMF, Measure](https://airc.nist.gov/airmf-resources/airmf/5-sec-core/) calls for documented test sets, metrics, and evaluation methods, plus evidence of validity and reliability. Here that maps to pinned data/model revisions, provenance hashes, fixed splits, and reproducible evaluation artifacts; it is guidance, not a certification claim.
+- Analysis-workflow reference: Kassis, T., Agarwal, V., He, Y., Patel, D., & Brueckner, A. M. (2026), [Scientific Agent Skills: A Library of Procedural Knowledge for Research Agents](https://doi.org/10.48550/arXiv.2609.00065). It informed the structured analysis and reporting workflow; it is not evidence for this model's measured performance.
 
 ## 6. Hypothesis Tests (Paired Model Comparison)
 
-After training all models, run `make hypothesis-tests`:
+`make evaluate` computes the paired tests in the same final pass that scores the frozen models:
 
 | Test | Purpose |
 |------|---------|
-| **McNemar's test** | Whether DistilBERT and TF-IDF make significantly different paired errors (continuity-corrected χ², α = 0.05) |
-| **Bootstrap difference** | Whether mean accuracy/F1 difference (DistilBERT − baseline) is significantly ≠ 0 (500 resamples, two-sided) |
+| **McNemar's test** | Whether the models make different paired error rates; exact two-sided binomial test for fewer than 25 discordant pairs, otherwise continuity-corrected χ² (α = 0.05) |
+| **Bootstrap difference** | Accuracy/F1 difference with a Bonferroni simultaneous paired stratified percentile CI and a null-centered two-sided test (20,000 resamples) |
 
 - Results stored in `evaluation.json` → `hypothesis_tests.test`.
-- **Effect size:** Cohen's h and odds ratio for discordant pairs — computed in `compare_classifiers_hypothesis()` and stored in `hypothesis_tests.*.effect_sizes`.
-- **Multiple comparisons:** Bonferroni correction across all McNemar + bootstrap tests when comparing > 1 baseline (`multiple_comparison_correction` in artifact).
+- Each row is evaluated by both models on the same review. The bootstrap resamples paired prediction outcomes within each true-label class, keeping the observed class counts fixed.
+- Paired percentile intervals describe DistilBERT-minus-baseline differences in accuracy, F1, ROC-AUC, average precision, Brier, log loss, and 10-bin ECE using the same resampled review indices for each model. The 21 paired difference intervals (3 baselines × 7 metrics) use Bonferroni-adjusted 95% family-wise coverage and 20,000 resamples; they add no p-values to the separate, pre-specified nine-test significance family.
+- **Paired effect summaries:** net accuracy difference and the odds ratio for discordant pairs. The paired difference is descriptive; McNemar supplies the significance test.
+- **Multiple comparisons:** The fixed family contains 9 tests: McNemar, paired Δ accuracy, and paired Δ F1 for each of three TF-IDF baselines. Bonferroni-adjusted p-values and decisions are stored in `multiple_comparison_correction`.
+- A non-significant result is not evidence of equivalence. Equivalence requires a pre-specified practical margin and an equivalence test.
 
 ## 7. Ablation Study
 
@@ -166,9 +195,9 @@ When the model is unavailable, the frontend uses a rule-based lexicon (`frontend
 make install          # install all dependencies
 make preprocess       # regenerate data/raw from IMDB
 make train            # fine-tune DistilBERT
-make baseline         # train all classical baselines
-make evaluate         # re-score val/test
-make hypothesis-tests # paired statistical tests
+make baseline         # fit all classical baselines on train only
+make evaluate         # final metrics, curves, paired tests, and error export
+make sync-docs        # refresh the report from evaluation.json
 make ablation         # hyperparameter ablation study
 make eda              # execute + export EDA notebook
 make test             # unit tests
@@ -180,6 +209,7 @@ make serve            # launch API server
 - All random operations use `seed=42` (NumPy, scikit-learn, PyTorch, HF Trainer).
 - Data splits are stratified and deterministic.
 - `requirements-lock.txt` (generated via `make lock-deps`) pins exact dependency versions.
+- `make seed-sensitivity` trains four additional full-data seeds beside the existing seed 42 checkpoint, stores their weights in the system temporary directory, and scores them on the same held-out test split with the frozen inference policy. It reports mean, sample SD, and range across five runs; these summaries are descriptive, not a well-powered confidence interval over training runs. A full fine-tune takes about 87 minutes per seed on this CPU-only host; use an accelerator for the complete five-run analysis.
 
 ## 10. API Honesty
 
@@ -194,9 +224,9 @@ make serve            # launch API server
 
 ## 11. Limitations
 
-1. **Single dataset:** Only IMDB reviews; domain transfer not evaluated.
+1. **Transfer evidence:** Two Cornell corpora are secondary checks; one is short snippets and the full-document archive has automatically rating-derived labels.
 2. **Binary classification:** Neutral sentiment is not modelled.
-3. **Truncation:** Reviews exceeding `max_length` tokens lose information (ablation quantifies impact).
+3. **Training/inference context:** Training sees one 256-token span; selected inference averages overlapping windows. This reduces omitted review content but increases compute and changes context coverage between training and serving.
 4. **Interpretability:** Input × gradient is a first-order approximation; SHAP or integrated gradients would be more rigorous but computationally expensive for real-time API.
 5. **No cross-validation:** Train/val/test split is fixed; k-fold CV would provide variance estimates but is computationally prohibitive for transformer fine-tuning.
 6. **Compute constraints:** Ablation study uses a train subset (default 3 000 rows) for practicality.

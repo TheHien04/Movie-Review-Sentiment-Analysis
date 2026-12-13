@@ -15,11 +15,11 @@
   --shadow-color: rgba(0, 0, 0, 0.1);
   --overlay-bg: rgba(0, 0, 0, 0.5);
   
-  /* Purple Theme (unchanged) */
-  --purple-primary: #e8c547;
-  --purple-dark: #c9a227;
-  --purple-light: #f5d76e;
-  --purple-gradient: linear-gradient(135deg, #9a7b2a 0%, #e8c547 100%);
+  /* Compatibility tokens now follow the shared red cinema palette. */
+  --purple-primary: #e6544b;
+  --purple-dark: #c13a34;
+  --purple-light: #f06b5e;
+  --purple-gradient: linear-gradient(135deg, #c13a34 0%, #f06b5e 100%);
   
   /* Status Colors */
   --success-color: #10b981;
@@ -189,11 +189,11 @@ input:focus, textarea:focus, select:focus {
   border-radius: 4px;
   background: linear-gradient(
     to right,
-    #e50914 0%,
-    #9a7b2a 35%,
-    #9ca3af 50%,
-    #c9a227 70%,
-    #3dd68c 100%
+    var(--cs-negative, #ee776d) 0%,
+    var(--cs-negative, #ee776d) 35%,
+    var(--cs-muted, #a8a9ab) 50%,
+    var(--cs-positive, #a7cf87) 70%,
+    var(--cs-positive, #a7cf87) 100%
   );
   position: relative;
   margin: 10px 0;
@@ -207,7 +207,7 @@ input:focus, textarea:focus, select:focus {
   height: 14px;
   border-radius: 50%;
   background: white;
-  border: 3px solid #e8c547;
+  border: 3px solid var(--cs-accent, #e6544b);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
   transition: left 0.5s cubic-bezier(0.4, 0, 0.2, 1);
   z-index: 1;
@@ -223,12 +223,12 @@ input:focus, textarea:focus, select:focus {
 
 /* Sentiment colors — Fresh / Rotten */
 .sentiment-positive {
-  color: #3dd68c;
+  color: var(--cs-positive, #a7cf87);
   font-weight: bold;
 }
 
 .sentiment-negative {
-  color: #ff6b6b;
+  color: var(--cs-negative, #ee776d);
   font-weight: bold;
 }
 

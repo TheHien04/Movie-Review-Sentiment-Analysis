@@ -60,6 +60,9 @@ def build_log() -> dict:
     ht = artifact.get("hypothesis_tests", {}).get("test", {})
     mcn = ht.get("mcnemar", {})
     boot = ht.get("bootstrap_difference", {})
+    correction = ht.get("multiple_comparison_correction", {}).get("results", {})
+    corrected_mcnemar = correction.get("tfidf_logistic_mcnemar", {})
+    corrected_f1 = correction.get("tfidf_logistic_bootstrap_f1", {})
 
     return {
         "completed_at_utc": datetime.now(timezone.utc).isoformat(),
@@ -72,24 +75,24 @@ def build_log() -> dict:
             "baseline",
             "train",
             "evaluate",
-            "error-analysis",
             "insights-curves",
-            "hypothesis-tests",
             "sync-docs",
             "test",
             "release-check",
             "log-capstone",
         ],
         "test_split": {
-            "n": test_split.get("n"),
+            "n": test_split.get("n_samples"),
             "accuracy": test_m.get("accuracy"),
             "f1": test_m.get("f1"),
             "roc_auc": test_m.get("roc_auc"),
         },
         "hypothesis_tests": {
             "mcnemar_p": mcn.get("p_value"),
-            "mcnemar_significant_005": mcn.get("significant_005"),
+            "mcnemar_p_adjusted": corrected_mcnemar.get("p_value_adjusted"),
+            "mcnemar_significant_bonferroni": corrected_mcnemar.get("significant_bonferroni"),
             "bootstrap_delta_f1_p": (boot.get("f1") or {}).get("p_value_two_sided"),
+            "bootstrap_delta_f1_p_adjusted": corrected_f1.get("p_value_adjusted"),
         },
         "pytest": os.environ.get("CAPSTONE_PYTEST_NOTE") or _pytest_collected(),
         "artifacts": {

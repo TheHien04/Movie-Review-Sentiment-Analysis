@@ -15,10 +15,21 @@ STRIPE_SECRET_KEY = os.getenv("STRIPE_SECRET_KEY", "").strip()
 STRIPE_WEBHOOK_SECRET = os.getenv("STRIPE_WEBHOOK_SECRET", "").strip()
 STRIPE_PRICE_ID = os.getenv("STRIPE_PRICE_ID", "").strip()
 APP_BASE_URL = os.getenv("APP_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
+PRICE_ID = STRIPE_PRICE_ID
+BILLING_LIFECYCLE_READY = (
+    os.getenv("BILLING_CUSTOMER_LIFECYCLE_READY", "false").lower() == "true"
+)
 
 
 def stripe_enabled() -> bool:
-    return bool(STRIPE_SECRET_KEY)
+    return bool(
+        os.getenv("BILLING_ENABLED", "false").lower() == "true"
+        and STRIPE_SECRET_KEY
+        and STRIPE_WEBHOOK_SECRET
+        and PRICE_ID
+        and APP_BASE_URL.startswith("https://")
+        and BILLING_LIFECYCLE_READY
+    )
 
 
 def _stripe():
@@ -29,38 +40,24 @@ def _stripe():
 
 
 def create_checkout_session(email: str) -> Dict[str, Any]:
-    """Create Stripe Checkout or issue demo Pro key when Stripe is not configured."""
+    """Create a real Stripe Checkout session when billing is configured."""
     email = (email or "").strip()
     if not email or "@" not in email:
         return {"error": "Valid email required"}
 
     if not stripe_enabled():
-        api_key = generate_key("csk_live")
-        register_key(api_key, tier="pro", email=email, stripe_session_id="demo")
         return {
-            "mode": "demo",
-            "message": "Stripe not configured — demo Pro API key issued (capstone mode).",
-            "api_key": api_key,
-            "tier": "pro",
+            "code": "billing_not_configured",
+            "error": (
+                "Billing is disabled until Stripe is configured and customer key delivery, "
+                "expiry, and subscription revocation are operational. Set "
+                "BILLING_CUSTOMER_LIFECYCLE_READY=true only after those processes are ready. "
+                "An API key is not needed for local inference."
+            ),
         }
 
     stripe = _stripe()
-    price = STRIPE_PRICE_ID or None
-    line_items = (
-        [{"price": price, "quantity": 1}]
-        if price
-        else [
-            {
-                "price_data": {
-                    "currency": "usd",
-                    "unit_amount": 2900,
-                    "recurring": {"interval": "month"},
-                    "product_data": {"name": "CineSentiment Pro API"},
-                },
-                "quantity": 1,
-            }
-        ]
-    )
+    line_items = [{"price": PRICE_ID, "quantity": 1}]
     session = stripe.checkout.Session.create(
         mode="subscription",
         customer_email=email,
@@ -77,14 +74,9 @@ def handle_stripe_webhook(payload: bytes, sig_header: str) -> Dict[str, Any]:
         return {"error": "Stripe not configured"}
     stripe = _stripe()
     try:
-        if STRIPE_WEBHOOK_SECRET:
-            event = stripe.Webhook.construct_event(payload, sig_header, STRIPE_WEBHOOK_SECRET)
-        else:
-            import json
-
-            event = stripe.Event.construct_from(json.loads(payload), stripe.api_key)
+        event = stripe.Webhook.construct_event(payload, sig_header, STRIPE_WEBHOOK_SECRET)
     except Exception as exc:
-        logger.warning("Stripe webhook verify failed: %s", exc)
+        logger.warning("Stripe webhook signature validation failed (%s)", type(exc).__name__)
         return {"error": "invalid_signature"}
 
     if event["type"] == "checkout.session.completed":

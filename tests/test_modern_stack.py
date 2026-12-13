@@ -25,6 +25,13 @@ class TestPrometheus:
         assert b"cinesentiment_http_requests" in r.data or b"# HELP" in r.data
 
 
+class TestModernWorkspaceRoutes:
+    def test_developer_deep_link_redirects_to_react_playground(self, client):
+        response = client.get("/developer.html")
+        assert response.status_code == 302
+        assert response.headers["Location"] == "/modern/developer"
+
+
 class TestRagApi:
     def test_rag_stats(self, client):
         r = client.get("/api/rag/stats")
@@ -67,7 +74,10 @@ class TestFastAPI:
         with TestClient(fastapi_app) as c:
             r = c.get("/health")
             assert r.status_code == 200
-            assert r.json()["runtime"] == "fastapi"
+            body = r.json()
+            assert body["runtime"] == "fastapi"
+            assert body["model_source"] == "hub_fallback"
+            assert body["model_is_finetuned"] is False
 
     def test_predict_v2(self):
         pytest.importorskip("fastapi")

@@ -65,16 +65,27 @@ checkpoint-*/
 !data/samples/*.csv
 data/raw/*
 !data/raw/.gitkeep
+data/external/*
+!data/external/.gitkeep
 
 # Generated artifacts (can be regenerated)
 artifacts/results/*.png
 artifacts/results/*.txt
 artifacts/checkpoints/
 results/
+!artifacts/
+!artifacts/results/
+artifacts/results/*
+!artifacts/results/.gitkeep
 !artifacts/results/evaluation.json
+!artifacts/results/inference_policy.json
 
 # API key registry (provisioned keys — never commit)
 data/api_keys_registry.json
+data/api_keys_registry.json.lock
+api-key*.txt
+api_key*.txt
+new-api-key.txt
 
 # Feast materialized store (regenerate: make feast-materialize)
 data/feast/*.parquet
@@ -96,8 +107,13 @@ artifacts/checkpoints/
 artifacts/lora_checkpoints/
 artifacts/mlruns/
 artifacts/models/*.joblib
+artifacts/results/baselines/*.joblib
 data/chroma/
 sentiment_model_lora/
+
+# Fine-tuned model files are local build outputs, never source files.
+sentiment_model/*
+!sentiment_model/.gitkeep
 .huggingface/
 cache/
 

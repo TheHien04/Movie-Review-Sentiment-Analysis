@@ -19,7 +19,7 @@ http://localhost:8000
 
 ## Health Check
 
-Check if the API is operational.
+`GET /health` reports process liveness. Use `/health/ready` as the deployment readiness probe; it returns HTTP 503 when inference or required shared Redis state is unavailable.
 
 **Endpoint:** `GET /health`
 
@@ -35,8 +35,19 @@ Check if the API is operational.
 ```
 
 **Status Codes:**
-- `200 OK` - Service is healthy
-- `500 Internal Server Error` - Service is down
+- `200 OK` - Process is alive
+
+---
+
+## Operator API-key lifecycle
+
+The coursework UI and Flask endpoints work without an API key and apply IP-based quotas. FastAPI v2 requires a valid key in production. Operators can issue expiring developer or Pro keys and revoke them through the CLI documented in [Deployment](DEPLOYMENT.md#operator-api-key-lifecycle). The secret is displayed once or written to a new owner-only file; the local JSON fallback registry stores only a SHA-256 fingerprint for newly issued keys.
+
+---
+
+## Webhook setup
+
+Configure a webhook with `PUT /api/developer/webhook`, an `X-API-Key` header, and a JSON `webhook_url`. The target must resolve publicly and use HTTPS in production. An optional `webhook_secret` must be at least 32 characters; if omitted, the server generates a new 256-bit secret and returns it once in a `Cache-Control: no-store` response. Store the returned secret securely. Use `POST /api/webhooks/test` to confirm delivery and verify the `X-CineSentiment-Signature` HMAC-SHA256 header.
 
 ---
 
@@ -125,13 +136,15 @@ text,label
 
 **Constraints:**
 - Maximum file size: 10MB (configurable)
+- Maximum rows: 5,000 by default (`MAX_BATCH_ROWS`, configurable)
+- Each row must contain non-empty text; blank/NaN rows are rejected.
 - Supported formats: CSV only
 - Processing: Chunked (500 rows per chunk)
 
 **Status Codes:**
 - `200 OK` - Success
 - `400 Bad Request` - Invalid file or format
-- `413 Payload Too Large` - File exceeds size limit
+- `413 Payload Too Large` - File exceeds size or row limit
 - `500 Internal Server Error` - Processing error
 
 ---
@@ -231,23 +244,20 @@ Get model performance metrics on validation set.
   - Example: `/api/metrics?threshold=0.7`
 
 **Response:**
-```json
+```text
 {
-  "accuracy": 0.9156,
-  "precision": 0.9087,
-  "recall": 0.9234,
-  "f1_score": 0.9160,
-  "confusion_matrix": {
-    "true_positives": 4532,
-    "false_positives": 456,
-    "true_negatives": 4398,
-    "false_negatives": 378
-  },
-  "total_samples": 9764,
+  "accuracy": <number from the selected split>,
+  "precision": <number from the selected split>,
+  "recall": <number from the selected split>,
+  "f1": <number from the selected split>,
+  "confusion_matrix": [[TN, FP], [FN, TP]],
+  "n_samples": <row count>,
   "threshold": 0.5,
-  "timestamp": 1706180400.123
+  "split": "val"
 }
 ```
+
+The values depend on the local evaluation artifact; this schema example contains no measured results.
 
 **Caching:**
 - Results cached for 10 minutes per threshold value

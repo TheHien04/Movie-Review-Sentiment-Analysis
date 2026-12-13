@@ -30,7 +30,6 @@ sys.path.insert(0, str(PROJECT_ROOT))
 from backend.ml_core import (  # noqa: E402
     ARTIFACTS_DIR,
     compute_classification_metrics,
-    default_test_path,
     default_train_path,
     default_val_path,
     sanitize_for_json,
@@ -70,8 +69,10 @@ def train_and_evaluate(
         DataCollatorWithPadding,
         Trainer,
         TrainingArguments,
+        set_seed,
     )
 
+    set_seed(seed)
     tokenizer = AutoTokenizer.from_pretrained("distilbert-base-uncased")
     model = AutoModelForSequenceClassification.from_pretrained(
         "distilbert-base-uncased", num_labels=2,
@@ -115,7 +116,7 @@ def train_and_evaluate(
         args=args,
         train_dataset=train_ds,
         eval_dataset=val_ds,
-        tokenizer=tokenizer,
+        processing_class=tokenizer,
         data_collator=DataCollatorWithPadding(tokenizer=tokenizer),
         compute_metrics=compute_metrics,
     )

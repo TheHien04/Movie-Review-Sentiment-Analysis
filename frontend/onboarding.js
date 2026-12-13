@@ -25,19 +25,19 @@
         title: 'Paste a movie review',
         body: 'Type or use voice input on the Analyze page. Get a Fresh or Rotten verdict in seconds.',
         cta: 'Try it now',
-        href: '/batch.html',
+        href: '/modern/analyze',
       },
       {
         title: 'Upload hundreds at once',
         body: 'Drop a CSV with a text column — export results for your team or reports.',
         cta: 'Batch analyze',
-        href: '/batch.html#batch-heading',
+        href: '/modern/batch',
       },
       {
         title: 'Compare two takes',
         body: 'A/B test critic copy, trailers, or social posts side by side.',
         cta: 'Open compare',
-        href: '/compare.html',
+        href: '/modern/compare',
       },
     ];
 

@@ -13,6 +13,7 @@ from backend.ml_core import (  # noqa: E402
     cohens_h,
     compare_classifiers_hypothesis,
     classification_effect_sizes,
+    compute_classification_metrics,
     mcnemar_test,
     summarize_hypothesis_block,
     summarize_hypothesis_report,
@@ -36,6 +37,38 @@ class TestMcNemar:
         assert r["discordant_c"] == 0
         assert r["p_value"] < 0.05
         assert r["significant_005"] is True
+
+    def test_uses_exact_binomial_for_small_discordant_sample(self):
+        y = np.ones(4, dtype=int)
+        r = mcnemar_test(y, np.ones(4, dtype=int), np.zeros(4, dtype=int))
+        assert r["method"] == "exact binomial (two-sided, p=0.5)"
+        assert r["statistic_name"] == "k (binomial)"
+        assert r["p_value"] == pytest.approx(0.125)
+        assert r["significant_005"] is False
+
+    def test_rejects_unpaired_input_lengths(self):
+        with pytest.raises(ValueError, match="same non-zero number"):
+            mcnemar_test(np.array([0, 1]), np.array([0]), np.array([0, 1]))
+
+    def test_uses_continuity_corrected_chi_square_for_large_sample(self):
+        y = np.ones(30, dtype=int)
+        r = mcnemar_test(y, np.ones(30, dtype=int), np.zeros(30, dtype=int))
+        assert r["method"] == "chi-square continuity correction (df=1)"
+        assert r["statistic_name"] == "χ² (continuity-corrected)"
+
+
+class TestInputValidation:
+    def test_metrics_require_aligned_labels_and_probabilities(self):
+        with pytest.raises(ValueError, match="match y_true length"):
+            compute_classification_metrics(np.array([0, 1]), np.array([0.1]))
+
+    def test_metrics_reject_invalid_probability_values(self):
+        with pytest.raises(ValueError, match=r"probabilities in \[0, 1\]"):
+            compute_classification_metrics(np.array([0, 1]), np.array([0.1, 1.2]))
+
+    def test_metrics_reject_threshold_outside_unit_interval(self):
+        with pytest.raises(ValueError, match="threshold must"):
+            compute_classification_metrics(np.array([0, 1]), np.array([0.1, 0.9]), 1.1)
 
 
 class TestBootstrapDifference:

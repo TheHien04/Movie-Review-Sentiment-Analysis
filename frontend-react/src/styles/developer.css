@@ -1,0 +1,47 @@
+.developer-page { display: grid; gap: 20px; }
+.developer-intro { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(240px, .65fr); align-items: end; gap: 34px; padding: 10px 4px 8px; }
+.developer-intro h1 { margin: 0 0 15px; color: var(--cs-paper); font: 400 clamp(48px, 6.7vw, 78px)/.96 var(--cs-display); letter-spacing: -.055em; }
+.developer-intro h1 em { color: var(--cs-accent-strong); font-weight: 400; }
+.developer-intro .lead { max-width: 650px; }
+.developer-readiness { display: grid; gap: 8px; padding: 20px; border: 1px solid var(--cs-line); border-radius: var(--cs-radius-md); background: var(--cs-surface); }
+.developer-readiness__label { color: var(--cs-muted); font-size: 8px; font-weight: 750; letter-spacing: .14em; }
+.developer-readiness strong { color: var(--cs-paper); font-size: 15px; }
+.developer-readiness strong::before { display: inline-block; width: 8px; height: 8px; margin: 0 9px 1px 0; border-radius: 50%; background: var(--cs-warning); content: ""; }
+.developer-readiness.is-ready strong::before { background: var(--cs-positive); }
+.developer-readiness.is-error strong::before { background: var(--cs-negative); }
+.developer-readiness small { color: var(--cs-muted); font-size: 10px; line-height: 1.6; overflow-wrap: anywhere; }
+.developer-readiness a, .developer-section-heading > a { color: var(--cs-accent-strong); font-size: 10px; font-weight: 650; text-decoration: none; }
+.developer-playground, .developer-quickstart { display: grid; gap: 12px; }
+.developer-section-heading { display: flex; align-items: end; justify-content: space-between; gap: 14px; }
+.developer-section-heading .panel-kicker { margin: 0 0 6px; }
+.developer-section-heading h2 { margin: 0; color: var(--cs-paper); font: 400 clamp(27px, 3.8vw, 40px)/1.08 var(--cs-display); }
+.developer-section-heading > a { white-space: nowrap; }
+.developer-note, .developer-quickstart > .muted { margin: 0; }
+.developer-label { color: var(--cs-paper); font-size: 11px; font-weight: 650; }
+.developer-playground textarea { width: 100%; min-height: 150px; padding: 13px 14px; border: 1px solid var(--cs-line); border-radius: var(--cs-radius-sm); background: var(--cs-bg-raised); color: var(--cs-paper); font: 400 12px/1.65 var(--cs-font); resize: vertical; }
+.developer-playground textarea:focus-visible { outline: 2px solid var(--cs-accent-strong); outline-offset: 3px; }
+.developer-input-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 7px 14px; color: var(--cs-muted); font-size: 9px; }
+.developer-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.developer-actions .btn { min-height: 40px; }
+.developer-error { margin: 0; padding: 11px 13px; border: 1px solid color-mix(in srgb, var(--cs-negative) 50%, var(--cs-line)); border-radius: var(--cs-radius-sm); color: var(--cs-negative); font-size: 10px; }
+.developer-response { display: grid; gap: 8px; margin-top: 5px; }
+.developer-response__heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.developer-response__heading h3 { margin: 0; color: var(--cs-paper); font-size: 11px; }
+.developer-response pre, .developer-code { max-height: 380px; margin: 0; padding: 15px; overflow: auto; border: 1px solid var(--cs-line); border-radius: var(--cs-radius-sm); background: var(--cs-bg-raised); color: var(--cs-paper); font: 400 10px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.developer-code { max-height: none; white-space: pre; }
+.developer-code code { color: var(--cs-accent-strong); }
+.developer-quickstart__footer { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.developer-quickstart__footer > span { color: var(--cs-muted); font-size: 9px; }
+.developer-page button:focus-visible, .developer-page a:focus-visible { outline: 2px solid var(--cs-accent-strong); outline-offset: 3px; }
+
+@media (max-width: 720px) {
+  .developer-intro { grid-template-columns: 1fr; }
+  .developer-intro h1 { font-size: clamp(46px, 13vw, 68px); }
+  .developer-section-heading { align-items: flex-start; flex-direction: column; }
+  .developer-section-heading > a { white-space: normal; }
+}
+@media (max-width: 520px) {
+  .developer-actions { display: grid; grid-template-columns: 1fr; }
+  .developer-actions .btn { justify-content: space-between; }
+  .developer-playground, .developer-quickstart { padding: 18px; }
+}

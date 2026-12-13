@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0c0f">
+  <meta name="referrer" content="no-referrer">
+  <title>Quyền riêng tư | CineSentiment</title>
+  <link rel="stylesheet" href="/layout-polish.css">
+  <link rel="stylesheet" href="/app-theme.css">
+  <link rel="stylesheet" href="/privacy.css">
+</head>
+<body class="main-bg" data-page="privacy">
+  <a href="#main-content" class="skip-link">Bỏ qua điều hướng</a>
+  <nav data-cinema-nav></nav>
+  <script src="/layout.js"></script>
+
+  <main id="main-content" class="privacy-page">
+    <header class="page-hero">
+      <p class="page-hero__eyebrow">Dữ liệu và quyền riêng tư</p>
+      <h1>Quyền riêng tư</h1>
+      <p class="page-hero__sub">Thông tin dành cho bản demo môn học CineSentiment.</p>
+    </header>
+
+    <section class="privacy-card main-card card" aria-labelledby="prototype-status">
+      <h2 id="prototype-status" class="page-title">Bản demo, chưa phải dịch vụ thương mại</h2>
+      <p>Ứng dụng hiện chưa nhận đăng ký người dùng hoặc bán gói dịch vụ. Chủ thể vận hành và địa chỉ liên hệ quyền riêng tư cần được bổ sung trước khi mở công khai.</p>
+    </section>
+
+    <section class="privacy-card main-card card" aria-labelledby="data-handling">
+      <h2 id="data-handling" class="page-title">Ứng dụng xử lý dữ liệu thế nào?</h2>
+      <ul>
+        <li>Ở cấu hình mặc định, nội dung review và CSV được gửi đến API để phân tích cục bộ; ứng dụng không chủ đích lưu nội dung vào cơ sở dữ liệu hay log. Nội dung được giữ trong bộ nhớ trong lúc xử lý. Nếu quản trị viên bật model/feature store từ xa, review hoặc đặc trưng trích xuất có thể rời máy chủ ứng dụng và cần được công bố theo nhà cung cấp thực tế.</li>
+        <li>Lịch sử review và batch được lưu trong <code>localStorage</code> của trình duyệt. Dữ liệu còn ở đó cho đến khi bạn xóa lịch sử trong ứng dụng hoặc xóa dữ liệu trình duyệt.</li>
+        <li>Trong Modern UI, review chỉ được thêm vào lịch sử trên thiết bị sau khi bạn bấm “Save this result”. Bạn có thể xóa từng review hoặc xóa toàn bộ; lịch sử này không được tải lên API phân tích.</li>
+        <li>Nhãn người dùng tự xác minh được lưu riêng trong <code>localStorage</code> sau khi bạn chủ động chọn nhãn. Bản xuất CSV chứa review, nhãn tham chiếu và dự đoán của model; dữ liệu không được gửi lại API.</li>
+        <li>CSV được nhập vào màn hình monitoring được xử lý ngay trong trình duyệt, không tải lên server và không được ứng dụng lưu lại. Mỗi nhãn có kèm model revision để tránh so sánh phân phối của các phiên bản model khác nhau.</li>
+        <li>Giới hạn sử dụng hằng ngày dùng mã định danh API key hoặc địa chỉ IP đã băm trong Redis; bộ đếm tự hết hạn sau ngày UTC.</li>
+        <li>Nếu bật API key, máy chủ lưu metadata của key và cấu hình webhook; billing hiện tắt. Các record key hiện không tự hết hạn.</li>
+        <li>Log của ứng dụng ghi endpoint, thời lượng và loại lỗi, không ghi IP hoặc nội dung review. Nhà cung cấp hosting hay reverse proxy có thể có log kết nối riêng.</li>
+      </ul>
+    </section>
+
+    <section class="privacy-card main-card card" aria-labelledby="third-parties">
+      <h2 id="third-parties" class="page-title">Lưu ý về dịch vụ bên ngoài</h2>
+      <p>Một số trang hiện tải thư viện giao diện, biểu đồ, PDF hoặc tài liệu API từ CDN công cộng; trình duyệt sẽ gửi yêu cầu tải các tệp này đến nhà cung cấp CDN. Chia sẻ Facebook chỉ mở khi người dùng bấm nút chia sẻ. Trước khi ra mắt công khai, cần tự lưu trữ các thư viện hoặc công bố rõ nhà cung cấp và cách họ xử lý dữ liệu.</p>
+      <p>Nếu quản trị viên bật webhook, kết quả batch có thể bao gồm nguyên văn review và được gửi đến URL webhook đã cấu hình. Chỉ cấu hình HTTPS endpoint mà bạn kiểm soát.</p>
+    </section>
+
+    <section class="privacy-card main-card card" aria-labelledby="data-rights">
+      <h2 id="data-rights" class="page-title">Dữ liệu huấn luyện</h2>
+      <p>Mô hình hiện tại dùng bộ review IMDb như mô tả trong <a href="/evaluation.html">model card và báo cáo đánh giá</a>. Quyền dùng dữ liệu cho đồ án không tự động cho phép kinh doanh. Hiện chưa xác nhận quyền thương mại cho bộ dữ liệu hoặc model này.</p>
+    </section>
+
+    <section class="privacy-card main-card card" aria-labelledby="launch-notice">
+      <h2 id="launch-notice" class="page-title">Trước khi mở dịch vụ công khai</h2>
+      <p>Đơn vị vận hành cần công bố tên pháp lý, kênh liên hệ, mục đích và cơ sở xử lý dữ liệu, thời hạn lưu, nhà cung cấp xử lý dữ liệu, quy trình yêu cầu truy cập/xóa và cách báo sự cố. Bản demo này chưa có các thông tin triển khai đó và không tuyên bố sẵn sàng thu thập dữ liệu người dùng công khai.</p>
+      <p class="privacy-card__last">Xem <a href="/api/docs">API</a> và <a href="/evaluation.html">giới hạn mô hình</a>.</p>
+    </section>
+  </main>
+
+  <footer data-cinema-footer></footer>
+</body>
+</html>

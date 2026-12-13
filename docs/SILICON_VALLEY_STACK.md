@@ -1,4 +1,4 @@
-# Silicon Valley / Modern DS·SE Stack (v2.3 — 100%)
+# Optional Platform Integrations
 
 Industry patterns integrated alongside the capstone statistics pipeline.
 
@@ -10,7 +10,7 @@ Industry patterns integrated alongside the capstone statistics pipeline.
 |------|--------|
 | **URI** | `artifacts/mlruns` (override: `MLFLOW_TRACKING_URI`) |
 | **Experiments** | `cinesentiment-distilbert`, `cinesentiment-baselines`, `cinesentiment-lora` |
-| **Logged** | Params, test F1/accuracy, confusion matrix PNG |
+| **Logged** | Training parameters and validation metrics; optional LLM metrics stay in a separate validation artifact |
 | **UI** | `mlflow ui --backend-store-uri artifacts/mlruns` |
 
 ```bash
@@ -96,7 +96,7 @@ make lora-train    # larger run
 cat artifacts/results/lora_comparison.json
 ```
 
-Compares LoRA test F1 vs `evaluation.json` full DistilBERT metrics.
+Compares LoRA and full fine-tune validation metrics; test results remain in the final evaluation report.
 
 ---
 
@@ -126,7 +126,7 @@ make llm-baseline                    # demo mode (no API key)
 OPENAI_API_KEY=sk-... make llm-baseline --max-rows 200
 ```
 
-Results merge into `artifacts/results/evaluation.json` → `baselines.llm_*`.
+Validation-only results are written to `artifacts/results/llm_baseline.json`; they stay separate from the final evaluation artifact.
 
 Notebook: `04_llm_baseline.ipynb` · `make eda-llm`
 
@@ -249,8 +249,8 @@ make kind-up    # local cluster smoke
 
 ```bash
 make install
-make silicon-valley-100   # Feast + React + LLM + K8s + Helm + pytest (100%)
-make silicon-valley       # v2.2 subset
+make silicon-valley-100   # selected optional integrations and checks
+make silicon-valley       # smaller optional integration set
 make rag-index
 make lora-quick          # optional demo
 make serve-prod &        # Flask :8000
@@ -269,4 +269,4 @@ Services: `backend` (:8000), `fastapi` (:8001), `frontend` (:8080)
 
 ---
 
-*Capstone statistics unchanged — see `docs/STATS_REPORT.md` and `make capstone`.*
+For the coursework experiment, see `docs/METHODOLOGY.md`, `docs/STATS_REPORT.md`, and `make capstone`.

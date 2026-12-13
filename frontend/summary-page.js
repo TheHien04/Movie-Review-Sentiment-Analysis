@@ -98,6 +98,27 @@
     return out;
   }
 
+  function reportProtocol(source, fallbackThreshold) {
+    source = source || {};
+    const count = Number(source.bootstrap_resamples);
+    const seed = Number(source.bootstrap_seed);
+    const bootstrap = Number.isInteger(count) && count > 0
+      ? count.toLocaleString() +
+        ' class-stratified percentile resamples (seed ' +
+        (Number.isInteger(seed) ? seed : 'not recorded') +
+        '); paired bootstrap for model differences'
+      : 'Not recorded in this evaluation artifact';
+    return {
+      task: 'binary_sentiment',
+      splits: '70% train / 15% val / 15% test (stratified, seed=42)',
+      decision_threshold: source.threshold != null
+        ? source.threshold
+        : fallbackThreshold != null ? fallbackThreshold : 0.5,
+      bootstrap: bootstrap,
+      primary_report_split: 'test',
+    };
+  }
+
   function reportFromArtifact(artifact) {
     if (!artifact || !artifact.splits) {
       throw new Error('evaluation.json missing splits — run: make evaluate');
@@ -106,13 +127,7 @@
       generated_at: artifact.generated_at,
       methodology: artifact.methodology,
       training: artifact.training,
-      protocol: {
-        task: 'binary_sentiment',
-        splits: '70% train / 15% val / 15% test (stratified, seed=42)',
-        decision_threshold: 0.5,
-        bootstrap: '500 resamples, percentile 95% CI',
-        primary_report_split: 'test',
-      },
+      protocol: reportProtocol(artifact.protocol),
       splits: {},
       model_comparison: null,
     };
@@ -183,12 +198,7 @@
       generated_at: summary.generated_at,
       methodology: summary.methodology,
       training: null,
-      protocol: {
-        splits: '70% train / 15% val / 15% test (stratified, seed=42)',
-        decision_threshold: summary.threshold != null ? summary.threshold : 0.5,
-        bootstrap: '500 resamples, percentile 95% CI',
-        primary_report_split: 'test',
-      },
+      protocol: reportProtocol(summary.protocol, summary.threshold),
       splits: {
         test: {
           n_samples: summary.n_samples,
@@ -238,7 +248,8 @@
   function renderProtocol(report) {
     if (!protocolEl) return;
     const p = report.protocol || {};
-    const tr = report.training || {};
+    const training = report.training || {};
+    const tr = training.training || training;
     protocolEl.innerHTML =
       '<dl class="summary-dl">' +
       '<dt>Task</dt><dd>Binary sentiment (Fresh = positive, Rotten = negative)</dd>' +
@@ -249,7 +260,7 @@
       esc(p.decision_threshold != null ? p.decision_threshold : 0.5) +
       '</dd>' +
       '<dt>Bootstrap CI</dt><dd>' +
-      esc(p.bootstrap || '500 resamples, percentile 95%') +
+      esc(p.bootstrap || 'Not recorded in this evaluation artifact') +
       '</dd>' +
       '<dt>Primary report split</dt><dd><strong>' +
       esc(p.primary_report_split || 'test') +
@@ -383,14 +394,23 @@
   function sigBadge(significant, opts) {
     opts = opts || {};
     if (significant === true) {
-      return '<span class="ticket-badge ticket-badge--sig" title="Reject H₀ at α = 0.05">Significant (p &lt; 0.05)</span>';
+      var positiveTitle = opts.adjusted
+        ? 'Reject H₀ at α = 0.05 after Bonferroni correction'
+        : 'p &lt; 0.05 before multiple-comparison correction';
+      return (
+        '<span class="ticket-badge ticket-badge--sig" title="' +
+        positiveTitle +
+        '">Significant' +
+        (opts.adjusted ? ' (Bonferroni)' : ' (uncorrected)') +
+        '</span>'
+      );
     }
     if (significant === false) {
       var label = opts.inconclusive
-        ? 'Inconclusive (p ≥ 0.05)'
+        ? opts.adjusted ? 'Not significant after correction' : 'Inconclusive (p ≥ 0.05)'
         : 'Not significant (p ≥ 0.05)';
       return (
-        '<span class="ticket-badge ticket-badge--neutral" title="Cannot reject H₀ — models may be equally good on this split">' +
+        '<span class="ticket-badge ticket-badge--neutral" title="Insufficient evidence to reject H₀; this does not prove equivalence">' +
         label +
         '</span>'
       );
@@ -403,25 +423,29 @@
     if (!tw) {
       var m = block.mcnemar || {};
       var boot = (block.bootstrap_difference || {}).accuracy || {};
+      var bootResults = Object.values(block.bootstrap_difference || {});
       var es = block.effect_sizes || {};
-      var sig = m.significant_005;
+      var adjustedResults = [m].concat(bootResults).filter(function (result) {
+        return result && result.significant_bonferroni != null;
+      });
+      var sig = adjustedResults.length
+        ? adjustedResults.some(function (result) { return result.significant_bonferroni; })
+        : m.significant_005;
       var headline = sig
-        ? 'DistilBERT differs significantly from TF-IDF logistic on paired errors.'
-        : 'No statistically significant difference vs TF-IDF logistic — both models are similarly strong (~91% accuracy).';
+        ? 'At least one corrected paired test indicates a difference from TF-IDF logistic.'
+        : 'Corrected tests provide insufficient evidence of a difference from TF-IDF logistic.';
       var detail =
         typeof boot.mean_diff === 'number'
           ? 'DistilBERT is ' +
             (boot.mean_diff >= 0 ? '+' : '') +
             pct(boot.mean_diff, 2) +
-            ' more accurate on average, but the 95% bootstrap CI includes zero. '
+            ' more accurate by point estimate. The interval is unadjusted; use corrected p-values for family-wise decisions. '
           : '';
-      if (typeof es.cohens_h_accuracy === 'number') {
+      if (typeof es.paired_accuracy_difference === 'number') {
         detail +=
-          "Cohen's h = " +
-          es.cohens_h_accuracy.toFixed(3) +
-          ' (' +
-          (es.cohens_h_magnitude || 'negligible') +
-          ' effect). ';
+          'Paired accuracy difference = ' +
+          pct(es.paired_accuracy_difference, 2) +
+          '. This is an observed gap, not an equivalence result. ';
       }
       detail +=
         'This is normal when comparing against a strong baseline — report point estimates and CIs honestly.';
@@ -457,13 +481,15 @@
           '</td><td>' +
           (r.p_value != null ? r.p_value.toFixed(4) : '—') +
           '</td><td>' +
-          sigBadge(r.significant_bonferroni) +
+          (r.p_value_adjusted != null ? r.p_value_adjusted.toFixed(4) : '—') +
+          '</td><td>' +
+          sigBadge(r.significant_bonferroni, { inconclusive: true, adjusted: true }) +
           '</td></tr>'
         );
       })
       .join('');
     return (
-      '<table class="summary-table"><thead><tr><th>Test</th><th>p-value</th><th>Bonferroni</th></tr></thead><tbody>' +
+      '<table class="summary-table"><thead><tr><th>Test</th><th>Raw p</th><th>Adjusted p</th><th>Bonferroni</th></tr></thead><tbody>' +
       rows +
       '</tbody></table>'
     );
@@ -474,7 +500,7 @@
     const block = (ht && ht.test) || (ht && ht.val) || null;
     if (!block || !block.mcnemar) {
       hypothesisEl.innerHTML =
-        '<p class="text-muted">No hypothesis test results yet. Run <code>make hypothesis-tests</code> after <code>make baseline</code> and <code>make evaluate</code>.</p>';
+        '<p class="text-muted">No hypothesis test results yet. Run <code>make capstone</code> to train and evaluate all models.</p>';
       return;
     }
     const m = block.mcnemar;
@@ -498,17 +524,19 @@
           '</td><td>' +
           (b.p_value_two_sided != null ? b.p_value_two_sided.toFixed(4) : '—') +
           '</td><td>' +
-          sigBadge(b.significant_005, { inconclusive: true }) +
+          sigBadge(
+            b.significant_bonferroni != null ? b.significant_bonferroni : b.significant_005,
+            { inconclusive: true, adjusted: b.significant_bonferroni != null }
+          ) +
           '</td></tr>'
         );
       })
       .join('');
 
     var es = block.effect_sizes || {};
-    var effectHtml = es.cohens_h_accuracy != null
+    var effectHtml = es.paired_accuracy_difference != null
       ? '<h3 class="summary-subhead">Effect size</h3><table class="summary-table"><tbody>' +
-        '<tr><td>Cohen\'s h (accuracy)</td><td>' + es.cohens_h_accuracy.toFixed(3) +
-        ' <span class="text-muted">(' + esc(es.cohens_h_magnitude || '') + ')</span></td></tr>' +
+        '<tr><td>Paired accuracy difference</td><td>' + pct(es.paired_accuracy_difference, 2) + '</td></tr>' +
         (es.odds_ratio_discordant != null
           ? '<tr><td>Odds ratio (discordant pairs)</td><td>' + es.odds_ratio_discordant.toFixed(3) + '</td></tr>'
           : '') +
@@ -533,7 +561,7 @@
     if (compKeys.length > 0) {
       compHtml =
         '<h3 class="summary-subhead">All baseline comparisons</h3>' +
-        '<table class="summary-table"><thead><tr><th>Baseline</th><th>McNemar p</th><th>Cohen\'s h</th><th>Result</th></tr></thead><tbody>' +
+        '<table class="summary-table"><thead><tr><th>Baseline</th><th>McNemar p</th><th>Paired Δ accuracy</th><th>Bonferroni result</th></tr></thead><tbody>' +
         compKeys.map(function (k) {
           var c = comparisons[k];
           var cm = c.mcnemar || {};
@@ -544,14 +572,16 @@
             '</td><td>' +
             (cm.p_value != null ? cm.p_value.toFixed(4) : '—') +
             '</td><td>' +
-            (ce.cohens_h_accuracy != null
-              ? ce.cohens_h_accuracy.toFixed(3) +
-                ' <span class="text-muted">(' +
-                esc(ce.cohens_h_magnitude || '') +
-                ')</span>'
+            (ce.paired_accuracy_difference != null
+              ? pct(ce.paired_accuracy_difference, 2)
               : '—') +
             '</td><td>' +
-            sigBadge(cm.significant_005, { inconclusive: true }) +
+            sigBadge(
+              cm.significant_bonferroni != null
+                ? cm.significant_bonferroni
+                : cm.significant_005,
+              { inconclusive: true, adjusted: cm.significant_bonferroni != null }
+            ) +
             '</td></tr>'
           );
         }).join('') +
@@ -576,13 +606,16 @@
       '<tr><td>Discordant (baseline correct, DistilBERT wrong) — c</td><td>' +
       esc(m.discordant_c) +
       '</td></tr>' +
-      '<tr><td>χ² statistic</td><td>' +
+      '<tr><td>' + esc(m.statistic_name || 'χ² statistic') + '</td><td>' +
       (m.statistic != null ? m.statistic.toFixed(3) : '—') +
       '</td></tr>' +
       '<tr><td>p-value</td><td>' +
       (m.p_value != null ? m.p_value.toFixed(4) : '—') +
       ' ' +
-      sigBadge(m.significant_005, { inconclusive: true }) +
+      sigBadge(
+        m.significant_bonferroni != null ? m.significant_bonferroni : m.significant_005,
+        { inconclusive: true, adjusted: m.significant_bonferroni != null }
+      ) +
       '</td></tr>' +
       '</tbody></table>' +
       (m.interpretation
@@ -590,8 +623,8 @@
         : '') +
       effectHtml +
       '<h3 class="summary-subhead">Bootstrap difference (DistilBERT − baseline)</h3>' +
-      '<p class="chart-note text-muted">Significant only if the 95% CI excludes 0 and p &lt; 0.05.</p>' +
-      '<table class="summary-table"><thead><tr><th>Metric</th><th>Mean Δ</th><th>95% CI</th><th>p (two-sided)</th><th>Result</th></tr></thead><tbody>' +
+      '<p class="chart-note text-muted">P-values and status use the fixed Bonferroni comparison family; intervals are unadjusted 95% paired bootstrap CIs.</p>' +
+      '<table class="summary-table"><thead><tr><th>Metric</th><th>Δ</th><th>95% CI</th><th>p (two-sided)</th><th>Adjusted result</th></tr></thead><tbody>' +
       bootRows +
       '</tbody></table>' +
       bonfHtml +

@@ -5,20 +5,29 @@ from __future__ import annotations
 
 import logging
 import os
+import re
+import threading
 from typing import List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 
+from backend.environment import is_development
+
 logger = logging.getLogger(__name__)
 
+_DEFAULT_HUB_ID = (
+    "cardiffnlp/twitter-xlm-roberta-base-sentiment" if is_development() else ""
+)
 _HUB_ID = os.getenv(
     "HUB_MODEL_MULTILINGUAL",
-    "cardiffnlp/twitter-xlm-roberta-base-sentiment",
-)
-_HF_REVISION = os.getenv("HF_MODEL_REVISION", "main")
+    _DEFAULT_HUB_ID,
+).strip()
+_HF_REVISION = os.getenv("HUB_MODEL_MULTILINGUAL_REVISION", "main").strip()
 
 _tokenizer = None
 _model = None
+_load_error: Optional[str] = None
+_load_lock = threading.Lock()
 
 
 def multilingual_available() -> bool:
@@ -26,15 +35,44 @@ def multilingual_available() -> bool:
 
 
 def _ensure_loaded():
-    global _tokenizer, _model
+    global _tokenizer, _model, _load_error
     if _model is not None:
         return
-    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+    with _load_lock:
+        if _model is not None:
+            return
+        if _load_error is not None:
+            raise RuntimeError(
+                f"Multilingual model loading previously failed ({_load_error}); restart to retry"
+            ) from None
 
-    logger.info("Loading multilingual model %s", _HUB_ID)
-    _tokenizer = AutoTokenizer.from_pretrained(_HUB_ID, revision=_HF_REVISION)
-    _model = AutoModelForSequenceClassification.from_pretrained(_HUB_ID, revision=_HF_REVISION)
-    _model.eval()
+        try:
+            from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+            local_model = os.path.isdir(os.path.expanduser(_HUB_ID))
+            if not is_development() and not local_model:
+                if re.fullmatch(r"[0-9a-fA-F]{40}", _HF_REVISION) is None:
+                    raise RuntimeError(
+                        "Set HUB_MODEL_MULTILINGUAL_REVISION to the model's immutable 40-character "
+                        "commit SHA for production"
+                    )
+
+            logger.info("Loading multilingual model %s", _HUB_ID)
+            load_options = {"local_files_only": not is_development()}
+            if not local_model:
+                load_options["revision"] = _HF_REVISION
+            tokenizer = AutoTokenizer.from_pretrained(_HUB_ID, **load_options)
+            model = AutoModelForSequenceClassification.from_pretrained(_HUB_ID, **load_options)
+            model.eval()
+            _tokenizer = tokenizer
+            _model = model
+        except Exception as exc:
+            _load_error = type(exc).__name__
+            logger.warning(
+                "Multilingual model unavailable; caching fallback until restart (%s)",
+                type(exc).__name__,
+            )
+            raise
 
 
 def predict_multilingual(texts: Union[str, Sequence[str]]) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:

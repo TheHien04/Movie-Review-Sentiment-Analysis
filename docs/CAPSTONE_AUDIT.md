@@ -1,84 +1,47 @@
-# Capstone audit — all pillars at target level 5
+# Coursework readiness — CineSentiment
 
-**Version:** 2.0.0 · **Updated:** 2026-06-10 (v2 platform + stats coursework alignment)
+**Version:** 2.3.0 · **Scope:** IMDB sentiment classification and statistical evaluation
 
-| Pillar | Score | Status |
-|--------|-------|--------|
-| UI/UX | **5.0** | Cinema theme, live preview, voice input, keyboard shortcuts, mobile nav |
-| Data Product | **5.0** | REST API v2, Developer portal, webhooks, SSE batch, artifacts |
-| DS / DA | **5.0** | DistilBERT + TF-IDF baselines, aspect ML, multilingual, error analysis |
-| Thống kê | **5.0** | Bootstrap CI, McNemar, effect sizes, Bonferroni, `STATS_REPORT.md`, EDA |
-| SE | **5.0** | 78 tests, CI/CD, Docker, `make capstone`, OpenAPI 3.0, security hardening |
-
----
-
-## One-command pipeline
+## Reproduction pipeline
 
 ```bash
 make install
-make capstone   # baseline → train → evaluate → error-analysis → insights-curves → hypothesis-tests → sync-docs → test → release-check
+make preprocess
+make baseline
+make train
+make select-inference
+make evaluate
+make evaluate-external
+make evaluate-full-external
+make sync-docs
 make serve
 ```
 
-Individual steps: `make baseline`, `make train`, `make evaluate`, `make error-analysis`, `make hypothesis-tests`, `make sync-docs`.
+`make evaluate` writes primary IMDb metrics, paired comparisons, ROC/PR/calibration curves, and test error examples. `make select-inference` binds the inference strategy to the model and validation hashes before any test scoring. The test set is not used during fitting, inference-policy selection, or threshold selection.
 
----
+## Coursework evidence
 
-## Coursework (môn Học Thống Kê) — evidence map
-
-| Requirement | Where to cite |
-|-------------|---------------|
-| Research question + protocol | `docs/STATS_REPORT.md` §1–2 |
-| Test metrics + 95% bootstrap CI | `summary.html` · `docs/STATS_REPORT.md` §3 |
-| Confusion matrix + derived rates | `summary.html` · `evaluation.json` |
-| Baseline comparison (TF-IDF) | Metrics page · `STATS_REPORT.md` §5 |
-| Hypothesis tests (McNemar, bootstrap Δ) | `summary.html` · `hypothesis_tests` in JSON |
-| Effect sizes + Bonferroni | `summary-page.js` · `hypothesis_tests` artifact |
+| Requirement | Evidence |
+|---|---|
+| Research question and protocol | `docs/STATS_REPORT.md`, `docs/METHODOLOGY.md` |
+| Test metrics and 95% intervals | `artifacts/results/evaluation.json`, `docs/STATS_REPORT.md` |
+| Confusion matrix and derived rates | Evaluation artifact and Statistics page |
+| TF-IDF comparison and paired tests | `evaluation.json` → `baselines` and `hypothesis_tests` |
+| Error analysis | `artifacts/results/error_analysis_test.csv` |
 | EDA | `notebooks/01_eda_imdb.ipynb` |
-| Error analysis (FP/FN) | `notebooks/02_error_analysis.ipynb` |
-| Model comparison + stats | `notebooks/03_model_comparison.ipynb` |
-| Qualitative errors (FP/FN) | `artifacts/results/error_analysis_test.csv` |
+| Qualitative error discussion | `notebooks/02_error_analysis.ipynb` |
 
----
+## Before presenting
 
-## Artifacts
+- Generate a fresh artifact after the final model and baseline are fixed.
+- Check that the report was synchronized from that artifact.
+- Cite test results only from the generated artifact.
+- Describe a non-significant result as insufficient evidence of a difference, not proof of equivalence.
+- Describe the primary evidence as one IMDb dataset and one split. Report the Rotten Tomatoes snippets and Cornell full-document archive separately; the latter has rating-derived labels and a post-hoc windowing follow-up caveat.
+- Disclose that earlier repository versions contained test metrics; this same-split rerun is a reanalysis, not a blind confirmatory test.
 
-| File | Purpose |
-|------|---------|
-| `artifacts/results/evaluation.json` | Val/test metrics, baselines, hypothesis_tests |
-| `artifacts/results/error_analysis_test.csv` | Misclassified test reviews (qualitative) |
-| `artifacts/results/baselines/tfidf_logistic.joblib` | Reproducible baseline model |
-| `docs/STATS_REPORT.md` | Printable báo cáo thống kê (auto-sync via `make sync-docs`) |
-| `notebooks/01_eda_imdb.ipynb` | EDA for báo cáo |
-| `notebooks/02_error_analysis.ipynb` | FP/FN charts + defense samples |
-| `notebooks/03_model_comparison.ipynb` | Baselines, CI, McNemar tables |
-| `artifacts/results/*.html` | Exported notebooks (`make notebooks`) |
+## Workspace status at last review
 
----
+The full three-epoch DistilBERT run, validation-only window-policy selection, and all three evaluation reports completed on 2026-12-12. The primary artifact covers 7,440 deduplicated IMDb reviews; transfer reports cover 1,066 Cornell snippets and 2,000 Cornell full-document reviews. Both external reports record zero exact overlap against every IMDb split. `make release-check` passed after all reports were generated. Earlier repository versions contained IMDb test metrics; the primary rerun is a reanalysis. The full-review report also follows inspection of an initial truncation-only score before validation selected window averaging, so it is follow-up transfer evidence, not blind confirmation. See [SETUP_GUIDE.md](../SETUP_GUIDE.md) for the measured results and reproduction commands.
 
-## v2.0 platform (beyond coursework minimum)
-
-- **Developer API** — `/api/developer/me`, API keys, usage limits
-- **Stripe billing** — demo Pro keys when Stripe unset
-- **Webhooks** — `batch.complete` HMAC-SHA256
-- **Multilingual** — auto language detect + XLM-RoBERTa fallback
-- **Aspect ML** — `/api/aspects`, trained classifier (`make aspect-train`)
-- **SSE streaming** — `POST /api/predict/stream` for large CSV
-
----
-
-## Defense checklist
-
-- [ ] `make capstone` completed — **Defense** page shows green checks
-- [ ] Báo cáo cites **test** split from `evaluation.json` (not validation)
-- [ ] Bảng so sánh DistilBERT vs TF-IDF (Metrics or Statistics page)
-- [ ] **McNemar / bootstrap difference** reported with honest interpretation
-- [ ] 2–3 ví dụ FP/FN từ `error_analysis_test.csv`
-- [ ] Slide: lexicon heatmap ≠ gradient-based `/api/explain`
-- [ ] `make test` — 78/78 passing before demo
-- [ ] `artifacts/results/capstone_run_log.json` present after `make capstone`
-- [ ] Limitations slide rehearsed — [DEFENSE_SLIDE_LIMITATIONS.md](DEFENSE_SLIDE_LIMITATIONS.md)
-
----
-
-*Scores assume full `make train` completed; `train-fast` acceptable if labeled in report.*
+The repository also includes optional API and deployment components. They are supplementary to the coursework experiment and should not displace the statistical method and result in the presentation.

@@ -19,28 +19,35 @@
 (function () {
   const page = document.body.dataset.page || '';
   const links = [
-    { href: '/index.html', id: 'home', label: 'Home' },
-    { href: '/batch.html', id: 'analyze', label: 'Analyze' },
-    { href: '/compare.html', id: 'compare', label: 'Compare' },
-    { href: '/evaluation.html', id: 'evaluation', label: 'Metrics' },
-    { href: '/index.html#pricing', id: 'pricing', label: 'Pricing' },
+    { href: '/modern/', id: 'home', label: 'Home' },
+    { href: '/modern/workspace', id: 'workspace', label: 'Full workspace' },
+    { href: '/modern/analyze', id: 'analyze', label: 'Analyze' },
+    { href: '/modern/batch', id: 'batch', label: 'Batch' },
+    { href: '/modern/compare', id: 'compare', label: 'Compare' },
+    { href: '/modern/stats', id: 'evaluation', label: 'Model research' },
+    { href: '/modern/developer', id: 'developer', label: 'API' },
   ];
 
   const linksHtml = links
     .map(function (l) {
-      const active = l.id === page ? ' class="active"' : '';
-      return '<li><a href="' + l.href + '"' + active + '>' + l.label + '</a></li>';
+      const classes = [
+        l.id === page ? 'active' : '',
+        l.id === 'analyze' ? 'nav-link-primary' : '',
+      ].filter(Boolean).join(' ');
+      const classAttr = classes ? ' class="' + classes + '"' : '';
+      const current = l.id === page ? ' aria-current="page"' : '';
+      return '<li><a href="' + l.href + '"' + classAttr + current + '>' + l.label + '</a></li>';
     })
     .join('');
 
   const navHtml =
-    '<a href="/index.html" class="brand" aria-label="CineSentiment home">' +
-    '<img src="/assets/logo.svg" alt="" width="40" height="40" decoding="async" />' +
+    '<a href="/modern/" class="brand" aria-label="CineSentiment home">' +
+    '<img src="/assets/cinesentiment-mascot.svg" alt="" width="40" height="40" decoding="async" />' +
     '<span class="brand-text"><span class="brand-name">CineSentiment</span>' +
     '<span class="brand-tag">Movie Review AI</span></span></a>' +
     '<div class="nav-actions">' +
-    '<button type="button" class="nav-theme-btn" data-theme-toggle aria-label="Toggle light or dark theme">' +
-    '<span class="nav-theme-btn__icon" aria-hidden="true">☀️</span></button>' +
+    '<button type="button" class="nav-theme-btn" data-theme-toggle aria-label="Toggle light or dark theme" title="Toggle color theme">' +
+    '<span class="nav-theme-btn__icon" aria-hidden="true">☼</span></button>' +
     '<button type="button" class="nav-menu-btn" aria-expanded="false" aria-controls="cinema-nav-panel" aria-label="Open navigation menu">' +
     '<span class="nav-menu-btn__bar" aria-hidden="true"></span>' +
     '<span class="nav-menu-btn__bar" aria-hidden="true"></span>' +
@@ -57,9 +64,9 @@
     '<a href="/summary.html">Statistics</a> &middot; ' +
     '<a href="/insights.html">Insights</a> &middot; ' +
     '<a href="/dataset.html">Dataset</a> &middot; ' +
-    '<a href="/developer.html">Developer</a> &middot; ' +
-    '<a href="/modern/" title="React + TypeScript UI">Modern UI</a> &middot; ' +
-    '<a href="/index.html#pricing">Pricing</a>' +
+    '<a href="/modern/developer">Developer API</a> &middot; ' +
+    '<a href="/privacy.html">Privacy</a> &middot; ' +
+    '<a href="/modern/workspace" title="Open the full CineSentiment workspace">Full workspace</a>' +
     '</p>' +
     '<small>&copy; 2026 CineSentiment &middot; <span id="footer-app-version">v2.0.0</span> &middot; ' +
     '<button type="button" class="footer-shortcuts-btn" id="footer-shortcuts-btn" title="Keyboard shortcuts (press ?)">Keyboard shortcuts</button> &middot; ' +
@@ -69,7 +76,7 @@
 
   function updateThemeButtons(theme) {
     document.querySelectorAll('[data-theme-toggle] .nav-theme-btn__icon').forEach(function (el) {
-      el.textContent = theme === 'light' ? '🌙' : '☀️';
+      el.textContent = theme === 'light' ? '☾' : '☼';
     });
     document.querySelectorAll('[data-theme-toggle]').forEach(function (btn) {
       btn.setAttribute(
@@ -108,6 +115,7 @@
     });
     document.querySelectorAll('.nav-menu-btn').forEach(function (btn) {
       btn.setAttribute('aria-expanded', 'false');
+      btn.setAttribute('aria-label', 'Open navigation menu');
     });
     document.body.classList.remove('nav-open');
   }
@@ -122,6 +130,7 @@
         var open = !panel.classList.contains('is-open');
         panel.classList.toggle('is-open', open);
         btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        btn.setAttribute('aria-label', open ? 'Close navigation menu' : 'Open navigation menu');
         document.body.classList.toggle('nav-open', open);
       });
     });

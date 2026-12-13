@@ -11,7 +11,14 @@ if TYPE_CHECKING:
 _metrics_initialized = False
 
 try:
-    from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
+    from prometheus_client import (
+        CONTENT_TYPE_LATEST,
+        CollectorRegistry,
+        Counter,
+        Histogram,
+        generate_latest,
+        multiprocess,
+    )
 
     HTTP_REQUESTS = Counter(
         "cinesentiment_http_requests_total",
@@ -67,7 +74,14 @@ def init_flask_observability(app: "Flask") -> None:
         def prometheus_metrics():
             from flask import Response
 
-            return Response(generate_latest(), mimetype=CONTENT_TYPE_LATEST)
+            metrics_dir = os.getenv("PROMETHEUS_MULTIPROC_DIR")
+            if metrics_dir:
+                registry = CollectorRegistry()
+                multiprocess.MultiProcessCollector(registry, path=metrics_dir)
+                payload = generate_latest(registry)
+            else:
+                payload = generate_latest()
+            return Response(payload, mimetype=CONTENT_TYPE_LATEST)
 
     if os.getenv("OTEL_ENABLED", "false").lower() in ("1", "true", "yes"):
         try:

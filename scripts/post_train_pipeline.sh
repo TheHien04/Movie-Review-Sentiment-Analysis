@@ -10,14 +10,11 @@ while pgrep -f "scripts/model_training.py" >/dev/null 2>&1; do
   sleep 30
 done
 
-echo "[post-train] Training finished. Running evaluate..."
+echo "[post-train] Training finished. Fitting baselines..."
+make baseline 2>&1 | tee logs/baseline.log
+
+echo "[post-train] Running the single final evaluation..."
 make evaluate 2>&1 | tee logs/evaluate.log
-
-echo "[post-train] Running baseline (merge if missing)..."
-make baseline 2>&1 | tee -a logs/baseline.log
-
-echo "[post-train] Error analysis..."
-make error-analysis 2>&1 | tee logs/error_analysis.log
 
 echo "[post-train] Tests..."
 make test 2>&1 | tee logs/pytest.log

@@ -19,11 +19,15 @@ We will coordinate disclosure and credit researchers who report valid issues res
 
 ## Security controls (summary)
 
-- **Secrets:** Never commit `.env`. Production requires `SECRET_KEY` (see `.env.example`).
+- **Secrets:** Never commit `.env`. Production fails closed without `SECRET_KEY` and reachable `REDIS_URL` (see `.env.example`).
 - **Transport:** HSTS + CSP in non-development mode (`backend/app.py`).
 - **Input:** Text length limits, CSV extension whitelist, `secure_filename` on uploads.
-- **Rate limiting:** Configurable per-IP limits on predict/compute endpoints.
-- **CORS:** Allowlist via `ALLOWED_ORIGINS`.
+- **Rate limiting and quotas:** Redis-backed across workers; client identifiers are hashed before storage. Daily quotas are reserved atomically.
+- **CORS:** Flask allowlist via `ALLOWED_ORIGINS`; Nginx does not add wildcard CORS headers.
+- **Proxy trust:** Compose publishes only the frontend and trusts one forwarding proxy. Do not expose the backend port directly when enabling `TRUSTED_PROXY_COUNT`.
+- **Webhooks:** HTTPS by default, public DNS/IP checks, pinned resolved destination, no redirects, and a 1 MB payload limit. Private-network delivery is development-only and opt-in.
+- **Logs:** Gunicorn access logs are off by default; application request logs omit IPs and request bodies; Nginx access logs omit IPs and query strings. Hosting providers may keep separate network logs.
+- **FastAPI v2:** Disabled in default Compose startup; when enabled, production always requires valid API keys and reachable shared Redis. Flask and FastAPI reserve daily and per-minute quotas atomically, so a throttled request does not consume the other quota.
 - **CSRF:** Origin check on state-changing API requests.
 - **Container:** Non-root `appuser` in Dockerfile.
 - **Dependencies:** CI runs Bandit + pip-audit on every PR; Dependabot weekly updates.
@@ -33,14 +37,13 @@ We will coordinate disclosure and credit researchers who report valid issues res
 
 ```bash
 cp .env.example .env
-# Generate: python -c "import secrets; print(secrets.token_hex(32))"
-export SECRET_KEY=<generated>
-export FLASK_ENV=production
-export DEBUG=False
-export RATE_LIMIT_ENABLED=True
+# Generate a unique SECRET_KEY and place it in the untracked .env file.
+# Production Compose starts Redis and injects REDIS_URL internally.
 ```
 
 Do **not** set `ALLOW_UNTRAINED_BASE=true` in production.
+
+This list describes implemented controls, not a completed security certification. A public commercial launch still needs an independent security review, threat model, incident owner, and verified data rights.
 
 ## Model weights
 

@@ -1,55 +1,23 @@
-# Defense slide — Limitations & model choice
+# Defense notes: results and limitations
 
-**Use as one slide** before Q&A. Honest statistics + clear engineering rationale.
+Use the numbers from `artifacts/results/evaluation.json` after the final evaluation. Do not reuse values from an earlier run.
 
----
+## Suggested wording
 
-## Slide title
+> "We select the DistilBERT checkpoint and long-review inference policy using validation F1, and use a fixed 0.5 threshold for final scoring. On IMDb test we compare the frozen model with TF-IDF baselines using McNemar and paired stratified bootstrap intervals. We also report separate Cornell snippet and full-document transfer checks. The full-review follow-up is exploratory because an initial truncation-only score was inspected before windowing was selected on validation."
 
-**Limitations — and why we still ship DistilBERT**
+Fill in the estimate, 95% interval, discordant counts, p-values, and adjusted significance from the generated report.
 
----
+## Limitations to state
 
-## Left column: What the tests say
+1. The evidence comes from one fixed split of one English movie-review dataset.
+2. A balanced dataset does not establish performance at other real-world sentiment prevalences.
+3. A single hold-out split does not describe variation across data partitions or random training seeds.
+4. Input-gradient token saliency is an attribution heuristic, not a causal explanation.
+5. A failure to reject a difference is not an equivalence result; equivalence needs a justified margin and a dedicated test.
+6. Earlier repository versions contained test metrics. Re-running the same split is a reanalysis, not a blind confirmatory evaluation; use a new untouched holdout or external set for confirmatory claims.
+7. Cornell polarity v2.0 labels were automatically derived from ratings; other rating expressions may remain in text. The full-review windowing follow-up is not blind confirmation.
 
-| Finding | Value | Interpretation |
-|---------|-------|----------------|
-| McNemar (paired errors) | **p ≈ 0.15** | Not significant at α = 0.05 |
-| Bootstrap ΔF1 | **+0.47 pp**, p ≈ 0.23 | Interval includes zero |
-| Bootstrap Δ accuracy | **+0.50 pp**, p ≈ 0.13 | Interval includes zero |
+## Why keep DistilBERT?
 
-**Talking point (30 s):**
-
-> "On the held-out test set, DistilBERT and TF-IDF+logistic are **statistically tied** at α = 0.05. We report that honestly — we do **not** claim a significant win from McNemar alone."
-
----
-
-## Right column: Why DistilBERT anyway?
-
-1. **Same ballpark accuracy** (~91.8% vs ~91.2%) with room for **domain fine-tuning** (new genres, languages).
-2. **Single neural encoder** powers explainability (`/api/explain`), tone arc, and multilingual extension — one stack, not three pipelines.
-3. **Probability outputs** enable calibration curves, threshold tuning, and confidence UI — not just hard labels.
-4. **Transfer learning** is the industry default for text; classical baseline remains our **sanity check** and coursework comparator.
-
-**Talking point (30 s):**
-
-> "We choose DistilBERT for **product and research flexibility**, not because hypothesis tests proved dominance. The baseline anchors our statistical story; the transformer anchors deployment."
-
----
-
-## Footer bullets (limitations — always disclose)
-
-- **Domain:** IMDB English reviews only; sarcasm / social text not validated.
-- **Explainability:** Gradient-based tokens ≠ causal explanation; lexicon fallback is didactic only.
-- **Compute:** Training and inference cost >> TF-IDF; trade-off documented in ablation.
-- **v2 features** (aspects, multilingual): demo extensions — not all re-validated on full test protocol.
-
----
-
-## If examiner asks: "So TF-IDF is enough?"
-
-> "For **this dataset and metric**, classical ML is competitive — that's a valid scientific finding. Our contribution is a **reproducible protocol** (splits, CIs, paired tests, error analysis) plus a **production path** (API, monitoring, tests). DistilBERT is the deployable model; TF-IDF is the statistical control."
-
----
-
-**Evidence files:** `docs/STATS_REPORT.md` §9 · `artifacts/results/capstone_run_log.json` · `/summary.html`
+Describe only project requirements supported by the implementation (contextual representation, token attribution, or transfer). Do not justify it as the statistically superior model unless the corrected comparison supports that claim.

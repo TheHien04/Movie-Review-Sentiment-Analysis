@@ -41,6 +41,30 @@ jobs:
       - name: black --check
         run: black --check backend/ scripts/ tests/
 
+  frontend:
+    name: React typecheck and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend-react/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend-react
+        run: npm ci --no-audit --no-fund
+
+      - name: TypeScript typecheck
+        working-directory: frontend-react
+        run: ./node_modules/.bin/tsc --noEmit -p tsconfig.json
+
+      - name: Build React workspace
+        working-directory: frontend-react
+        run: npm run build
+
   security:
     name: Security scan
     runs-on: ubuntu-latest
@@ -55,15 +79,14 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install bandit pip-audit
-          pip install -r backend/requirements.txt
+          pip install -e ".[production,api]" -c requirements-lock.txt
 
       - name: Bandit (medium+ severity fails)
         run: |
           bandit -r backend/ -c bandit.yaml -ll -ii -q
 
       - name: pip-audit (dependencies)
-        continue-on-error: true
-        run: pip-audit -r backend/requirements.txt
+        run: pip-audit
 
   test:
     name: Test (Python ${{ matrix.python-version }})
@@ -72,7 +95,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12"]
+        python-version: ["3.11", "3.12", "3.13"]
 
     steps:
       - uses: actions/checkout@v4
@@ -84,19 +107,17 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-${{ hashFiles('backend/requirements.txt') }}
+          key: ${{ runner.os }}-pip-${{ hashFiles('pyproject.toml') }}
           restore-keys: |
             ${{ runner.os }}-pip-
 
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r backend/requirements.txt
-          pip install pytest pytest-cov
+          pip install -e ".[api,dev,test,train]"
 
       - name: pytest
         env:
-          HUB_MODEL_FALLBACK: distilbert-base-uncased-finetuned-sst-2-english
           RATE_LIMIT_ENABLED: "False"
           CACHE_ENABLED: "False"
           WANDB_MODE: disabled
@@ -154,12 +175,12 @@ jobs:
       - name: Install Python deps
         run: |
           python -m pip install --upgrade pip
-          pip install -r backend/requirements.txt
+          pip install -e ".[production]"
 
       - name: Install Playwright
         working-directory: e2e
         run: |
-          npm install
+          npm ci
           npx playwright install chromium --with-deps
 
       - name: Run browser E2E
@@ -175,12 +196,14 @@ jobs:
   docker-build:
     name: Docker build
     runs-on: ubuntu-latest
-    needs: [lint, security, test, kubernetes]
+    needs: [lint, frontend, security, test, kubernetes]
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build image (no push)
-        run: docker build -t cinesentiment:ci .
+      - name: Build backend and frontend images (no push)
+        run: |
+          docker build -t cinesentiment:backend-ci .
+          docker build --target frontend-nginx -t cinesentiment:frontend-ci .
 
   artifacts:
     name: Verify artifacts

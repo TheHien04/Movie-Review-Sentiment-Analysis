@@ -88,6 +88,9 @@
   }
 
   function baseOpts() {
+    const colors = window.CinemaChart && window.CinemaChart.colors;
+    const muted = colors ? colors.tick : '#9ca3af';
+    const grid = colors ? colors.grid : 'rgba(148, 163, 184, 0.18)';
     return {
       responsive: true,
       maintainAspectRatio: false,
@@ -95,19 +98,19 @@
       plugins: {
         legend: {
           display: true,
-          labels: { color: '#9ca3af', usePointStyle: true, padding: 14 },
+          labels: { color: muted, usePointStyle: true, padding: 14 },
         },
       },
       scales: {
         x: {
           type: 'linear',
-          ticks: { color: '#9ca3af' },
-          grid: { color: 'rgba(148,163,184,0.15)' },
+          ticks: { color: muted },
+          grid: { color: grid },
         },
         y: {
           type: 'linear',
-          ticks: { color: '#9ca3af' },
-          grid: { color: 'rgba(148,163,184,0.15)' },
+          ticks: { color: muted },
+          grid: { color: grid },
           min: 0,
           max: 1,
         },
@@ -120,6 +123,9 @@
     const fpr = data.fpr || [];
     const tpr = data.tpr || [];
     const auc = data.auc;
+    const colors = window.CinemaChart && window.CinemaChart.colors;
+    const accent = colors ? colors.accent : '#e6544b';
+    const muted = colors ? colors.muted : '#9ca3af';
     if (aucEl) {
       aucEl.textContent =
         auc != null ? 'AUC: ' + (auc * 100).toFixed(1) + '%' : 'AUC: —';
@@ -130,8 +136,8 @@
     }
 
     const opts = baseOpts();
-    opts.scales.x.title = { display: true, text: 'False positive rate', color: '#9ca3af' };
-    opts.scales.y.title = { display: true, text: 'True positive rate', color: '#9ca3af' };
+    opts.scales.x.title = { display: true, text: 'False positive rate', color: muted };
+    opts.scales.y.title = { display: true, text: 'True positive rate', color: muted };
 
     if (rocChart) rocChart.destroy();
     rocChart = new Chart(rocCanvas, {
@@ -143,8 +149,8 @@
             data: fpr.map(function (x, i) {
               return { x: x, y: tpr[i] };
             }),
-            borderColor: '#c9a227',
-            backgroundColor: 'rgba(201, 162, 39, 0.12)',
+            borderColor: accent,
+            backgroundColor: window.CinemaChart ? window.CinemaChart.withAlpha(accent, 0.12) : 'rgba(230, 84, 75, 0.12)',
             fill: true,
             tension: 0.15,
             pointRadius: 0,
@@ -156,7 +162,7 @@
               { x: 0, y: 0 },
               { x: 1, y: 1 },
             ],
-            borderColor: 'rgba(148, 163, 184, 0.45)',
+            borderColor: colors ? colors.grid : 'rgba(148, 163, 184, 0.45)',
             borderDash: [6, 4],
             pointRadius: 0,
             borderWidth: 1,
@@ -194,14 +200,20 @@
     const labels = pts.map(function (p) {
       return String(Math.round(p.threshold * 100)) + '%';
     });
+    const colors = window.CinemaChart && window.CinemaChart.colors;
+    const accent = colors ? colors.accent : '#e6544b';
+    const positive = colors ? colors.positive : '#a7cf87';
+    const secondary = colors ? colors.accentStrong : '#f06b5e';
+    const muted = colors ? colors.muted : '#9ca3af';
+    const grid = colors ? colors.grid : 'rgba(148, 163, 184, 0.18)';
     const opts = baseOpts();
     opts.scales.x = {
       type: 'category',
-      ticks: { color: '#9ca3af', maxRotation: 45 },
-      grid: { color: 'rgba(148,163,184,0.15)' },
-      title: { display: true, text: 'Threshold', color: '#9ca3af' },
+      ticks: { color: muted, maxRotation: 45 },
+      grid: { color: grid },
+      title: { display: true, text: 'Threshold', color: muted },
     };
-    opts.scales.y.title = { display: true, text: 'Score', color: '#9ca3af' };
+    opts.scales.y.title = { display: true, text: 'Score', color: muted };
 
     if (thrChart) thrChart.destroy();
     thrChart = new Chart(thrCanvas, {
@@ -214,7 +226,7 @@
             data: pts.map(function (p) {
               return p.f1;
             }),
-            borderColor: '#c9a227',
+            borderColor: accent,
             tension: 0.2,
             pointRadius: 2,
             borderWidth: 2,
@@ -224,7 +236,7 @@
             data: pts.map(function (p) {
               return p.precision;
             }),
-            borderColor: '#2d8a5e',
+            borderColor: positive,
             tension: 0.2,
             pointRadius: 0,
             borderWidth: 2,
@@ -234,7 +246,7 @@
             data: pts.map(function (p) {
               return p.recall;
             }),
-            borderColor: '#c0392b',
+            borderColor: secondary,
             tension: 0.2,
             pointRadius: 0,
             borderWidth: 2,
@@ -250,6 +262,9 @@
     const recall = data.recall || [];
     const precision = data.precision || [];
     const ap = data.average_precision;
+    const colors = window.CinemaChart && window.CinemaChart.colors;
+    const accent = colors ? colors.accent : '#e6544b';
+    const muted = colors ? colors.muted : '#9ca3af';
 
     if (apEl) {
       apEl.textContent =
@@ -262,8 +277,8 @@
     }
 
     const opts = baseOpts();
-    opts.scales.x.title = { display: true, text: 'Recall', color: '#9ca3af' };
-    opts.scales.y.title = { display: true, text: 'Precision', color: '#9ca3af' };
+    opts.scales.x.title = { display: true, text: 'Recall', color: muted };
+    opts.scales.y.title = { display: true, text: 'Precision', color: muted };
 
     if (prChart) prChart.destroy();
     prChart = new Chart(prCanvas, {
@@ -275,8 +290,8 @@
             data: recall.map(function (x, i) {
               return { x: x, y: precision[i] };
             }),
-            borderColor: '#2d8a5e',
-            backgroundColor: 'rgba(45, 138, 94, 0.12)',
+            borderColor: accent,
+            backgroundColor: window.CinemaChart ? window.CinemaChart.withAlpha(accent, 0.12) : 'rgba(230, 84, 75, 0.12)',
             fill: true,
             tension: 0.15,
             pointRadius: 0,
@@ -293,15 +308,29 @@
     const meanPred = data.mean_predicted || [];
     const fracPos = data.fraction_positive || [];
     const brier = data.brier_score;
+    const logLoss = data.log_loss;
     const ece = data.ece;
+    const scoreIntervals = data.confidence_intervals || {};
     const hasBins = meanPred.length > 0 && fracPos.length > 0;
+    const colors = window.CinemaChart && window.CinemaChart.colors;
+    const accent = colors ? colors.accent : '#e6544b';
+    const muted = colors ? colors.muted : '#9ca3af';
     const calSection = calCanvas.closest('.chart-card');
 
     if (calStatsEl) {
       if (hasBins) {
         const bStr = brier != null ? 'Brier: ' + brier.toFixed(4) : 'Brier: —';
+        const logLossStr = logLoss != null ? 'Log loss: ' + logLoss.toFixed(4) : null;
         const eStr = ece != null ? 'ECE: ' + (ece * 100).toFixed(2) + '%' : 'ECE: —';
-        calStatsEl.textContent = bStr + ' · ' + eStr;
+        const intervalText = function (key) {
+          const interval = scoreIntervals[key];
+          return interval && Number.isFinite(interval.low) && Number.isFinite(interval.high)
+            ? ' (95% CI ' + interval.low.toFixed(4) + '–' + interval.high.toFixed(4) + ')'
+            : '';
+        };
+        calStatsEl.textContent = bStr + intervalText('brier_score') +
+          (logLossStr ? ' · ' + logLossStr + intervalText('log_loss') : '') +
+          ' · ' + eStr + intervalText('ece');
       } else {
         calStatsEl.textContent = 'Loading calibration data…';
       }
@@ -320,8 +349,8 @@
     }
 
     const opts = baseOpts();
-    opts.scales.x.title = { display: true, text: 'Mean predicted probability', color: '#9ca3af' };
-    opts.scales.y.title = { display: true, text: 'Fraction positive (observed)', color: '#9ca3af' };
+    opts.scales.x.title = { display: true, text: 'Mean predicted probability', color: muted };
+    opts.scales.y.title = { display: true, text: 'Fraction positive (observed)', color: muted };
 
     if (calChart) calChart.destroy();
     calChart = new Chart(calCanvas, {
@@ -333,8 +362,8 @@
             data: meanPred.map(function (x, i) {
               return { x: x, y: fracPos[i] };
             }),
-            borderColor: '#c9a227',
-            backgroundColor: 'rgba(201, 162, 39, 0.15)',
+            borderColor: accent,
+            backgroundColor: window.CinemaChart ? window.CinemaChart.withAlpha(accent, 0.15) : 'rgba(230, 84, 75, 0.15)',
             fill: false,
             tension: 0.1,
             pointRadius: 4,
@@ -346,7 +375,7 @@
               { x: 0, y: 0 },
               { x: 1, y: 1 },
             ],
-            borderColor: 'rgba(148,163,184,0.5)',
+            borderColor: colors ? colors.grid : 'rgba(148,163,184,0.5)',
             borderDash: [6, 4],
             pointRadius: 0,
             borderWidth: 1,
@@ -383,7 +412,9 @@
       mean_predicted: cal.mean_predicted,
       fraction_positive: cal.fraction_positive || [],
       brier_score: cal.brier_score,
+      log_loss: cal.log_loss,
       ece: cal.ece,
+      confidence_intervals: cal.confidence_intervals || {},
       data_source: source,
       n_samples: nSamples != null ? nSamples : block.n_samples,
     };
@@ -398,7 +429,9 @@
       mean_predicted: mean,
       fraction_positive: frac,
       brier_score: raw.brier_score != null ? raw.brier_score : null,
+      log_loss: raw.log_loss != null ? raw.log_loss : null,
       ece: raw.ece != null ? raw.ece : null,
+      confidence_intervals: raw.confidence_intervals || {},
       data_source: source,
     };
   }
@@ -502,7 +535,9 @@
         mean_predicted: (block.calibration_curve && block.calibration_curve.mean_predicted) || [],
         fraction_positive: (block.calibration_curve && block.calibration_curve.fraction_positive) || [],
         brier_score: block.calibration_curve && block.calibration_curve.brier_score,
+        log_loss: block.calibration_curve && block.calibration_curve.log_loss,
         ece: block.calibration_curve && block.calibration_curve.ece,
+        confidence_intervals: block.calibration_curve && block.calibration_curve.confidence_intervals,
         data_source: source,
         n_samples: nSamples,
       },
@@ -553,9 +588,12 @@
       encodeURIComponent(split) +
       (recompute ? '&recompute=true' : '') +
       '&max_rows=1500';
+  const thresholdRequest = split === 'test'
+    ? Promise.resolve(null)
+    : fetchJson(resolveApiUrl('/api/threshold-curve?' + q));
   return Promise.all([
       fetchJson(resolveApiUrl('/api/roc-curve?' + q)),
-      fetchJson(resolveApiUrl('/api/threshold-curve?' + q)),
+      thresholdRequest,
       fetchJson(resolveApiUrl('/api/pr-curve?' + q), true),
       fetchJson(resolveApiUrl('/api/calibration-curve?' + q), true),
     ]).then(function (parts) {

@@ -1,82 +1,66 @@
 # Project structure
 
-Production-grade layout for **CineSentiment** — IMDB movie-review sentiment (DistilBERT + classical baselines).
+CineSentiment is a statistics and machine-learning coursework project for binary sentiment analysis of English movie reviews. The repository separates the model pipeline, API runtime, browser interfaces, evaluation artifacts, and optional deployment examples.
 
-```
+```text
 Movie-Review-Sentiment-Analysis/
-│
-├── backend/                      # API & ML runtime
-│   ├── app.py                    # Flask app: routes, middleware, static frontend
-│   ├── ml_core.py                # Metrics, hypothesis tests, artifacts, paths
-│   ├── services/
-│   │   ├── inference.py          # Batch/single predict (torch)
-│   │   └── explainability.py     # Input×gradient XAI
-│   └── routes/                   # Blueprint stubs (future modularization)
-│
-├── frontend/                     # Multi-page SPA (static HTML + JS)
-│   ├── assets/                   # logo.svg, hero-poster.svg
-│   ├── data/                     # Static JSON/JS for offline charts
-│   ├── *.html                    # One page per product surface
-│   ├── layout.js                 # Shared nav, footer, theme
-│   ├── config.js                 # API base URL
-│   ├── *-page.js                 # Page controllers (summary, evaluation, …)
-│   └── *.css                     # design-system → cinema-theme → page CSS
-│
-├── scripts/                      # Reproducible ML pipeline (CLI)
-│   ├── data_preprocessing.py
-│   ├── model_training.py
-│   ├── evaluate_model.py
-│   ├── baseline_tfidf.py
-│   ├── hypothesis_tests.py
-│   ├── ablation_study.py
-│   └── …
-│
-├── tests/                        # pytest: API, E2E, hypothesis, capstone
-├── docs/                         # Methodology, OpenAPI, model card, release
-├── data/raw/                     # IMDB CSV splits (not committed at scale)
-├── sentiment_model/              # Tokenizer + fine-tuned weights (after make train)
-├── artifacts/results/            # evaluation.json, curves, baselines
-├── notebooks/                    # EDA (optional, academic)
-│
-├── Makefile                      # Single entry point for all workflows
-├── pyproject.toml                # Tooling (ruff, pytest)
-├── requirements-lock.txt         # Pinned deps for reproducibility
-├── Dockerfile / docker-compose.yml
-└── VERSION                       # Semver (read by API /health)
+├── backend/                  # Flask app, optional FastAPI app, inference and services
+│   ├── app.py                 # Main Flask application and product/API routes
+│   ├── fastapi_app.py         # Optional FastAPI surface
+│   ├── ml_core.py             # Inference, dataset, and compatibility exports
+│   ├── evaluation.py          # Classification metrics, curves, and reports
+│   ├── statistical_tests.py   # Paired tests, bootstrap differences, effect sizes
+│   ├── model_loader.py        # Model initialization and fallback selection
+│   ├── inference_policy.py    # Validation-selected inference window policy
+│   ├── routes/                # Analytics and developer/billing HTTP routes
+│   └── services/              # Inference, explainability, keys, usage, integrations
+├── frontend/                  # Static product pages retained for compatibility
+│   ├── assets/                # Local logos and mascot artwork
+│   ├── data/                  # Small, versioned visualization data
+│   └── *.html, *.js, *.css    # Static pages and shared presentation code
+├── frontend-react/            # Primary React + TypeScript workspace at /modern/
+│   └── src/
+│       ├── api/               # Typed HTTP/SSE client
+│       ├── components/        # Reusable UI components
+│       ├── hooks/             # Shared React data hooks
+│       ├── pages/             # Landing, workspace, analysis, batch, compare, research, API
+│       ├── styles/            # Page and workspace styles
+│       └── types/             # Shared API and evaluation types
+├── scripts/                   # Data preparation, training, evaluation, and operations CLIs
+├── notebooks/                 # Optional exploratory and comparative analyses
+├── tests/                     # Python unit and API tests
+├── e2e/                       # Browser-level Playwright checks
+├── docs/                      # Methods, architecture, model card, release, and API docs
+├── data/
+│   ├── samples/                # Small sample CSVs for local use
+│   ├── raw/                    # Local source data; not committed
+│   └── external/               # Local transfer-evaluation data; not committed
+├── artifacts/
+│   ├── results/                # Evaluation reports and selected inference policy
+│   └── models/                 # Optional auxiliary model artifacts
+├── sentiment_model/           # Local trained checkpoint and tokenizer artifacts
+├── feature_repo/               # Optional Feast feature-store example
+├── deploy/                     # Optional Docker/Kubernetes/Helm/Triton examples
+├── pyproject.toml              # Python package and dependency groups
+├── requirements-lock.txt       # Python constraints used for reproducible installs
+├── Makefile                    # Common development, ML, and deployment commands
+├── Dockerfile                  # Multi-stage frontend and backend image build
+└── docker-compose.yml          # Local service composition
 ```
 
-## Layer responsibilities
+## Runtime boundaries
 
-| Layer | Role | Key tech |
-|-------|------|----------|
-| **Frontend** | Product UI, charts, export | HTML5, Bootstrap 5, Chart.js, vanilla JS |
-| **API** | Inference, metrics, artifacts | Flask 3, Gunicorn |
-| **ML core** | Stats, CIs, McNemar, calibration | scikit-learn, scipy, transformers |
-| **Pipeline** | Train → evaluate → report | PyTorch, Hugging Face, pandas |
-| **Ops** | CI, Docker, health probes | GitHub Actions, `/health`, `/health/ready` |
+- **Primary UI:** React SPA served below `/modern/`. It owns the landing and full-workspace views, review analysis, CSV batch analysis, comparison, model research, and API playground.
+- **Static compatibility UI:** `frontend/` contains older pages. It remains in the deployment while older deep links and content are still in use; the developer portal routes to the React API playground.
+- **Product API:** Flask owns runtime setup and inference endpoints in `backend/app.py`; statistics and developer endpoints are registered from `backend/routes/`. FastAPI is an optional surface in `backend/fastapi_app.py`.
+- **Evaluation core:** `backend/evaluation.py` owns metrics, curves, confidence intervals, and report building; `backend/statistical_tests.py` owns paired model-comparison tests. `backend/ml_core.py` keeps inference/data helpers and backwards-compatible exports for existing scripts.
+- **Model workflow:** `scripts/` and `notebooks/` prepare data, train and evaluate models, and write versioned outputs under `artifacts/results/`.
+- **Optional infrastructure:** `feature_repo/` and `deploy/` hold integration examples. They are not required to run the local coursework demo.
 
-## Entry points
+## Sources of truth
 
-```bash
-make install      # venv + dependencies
-make serve        # http://127.0.0.1:8000 (auto hub fallback if no local weights)
-make train        # Fine-tune DistilBERT on IMDB
-make evaluate     # Test metrics → artifacts/results/evaluation.json
-make capstone     # Full academic pipeline
-make test         # pytest (60+ tests)
-```
-
-## Frontend page map
-
-See [frontend/README.md](frontend/README.md) for script load order per page.
-
-## API surfaces
-
-- **Product:** `/api/predict`, `/api/explain`, `/api/usage`
-- **Analytics:** `/api/metrics`, `/api/stats-report`, `/api/statistical-summary`
-- **Ops:** `/health`, `/health/ready`, `/api/capstone-status`
-- **Docs:** `/api/docs` → OpenAPI Swagger UI
-
-## Configuration
-
-Copy `.env.example` → `.env`. In **local dev**, if `sentiment_model/` has no weight files, the server auto-enables `HUB_MODEL_FALLBACK` (SST-2) so Analyze works without `make train`.
+- Python dependencies: `pyproject.toml`; `requirements-lock.txt` is used as a pip constraints file.
+- React dependencies: `frontend-react/package.json` and `frontend-react/package-lock.json`.
+- API contract: `docs/openapi.yaml` and the running `/api/docs` endpoint.
+- Evaluation output: `artifacts/results/evaluation.json` and its accompanying methodology in `docs/STATS_REPORT.md`.
+- Local setup and commands: [SETUP_GUIDE.md](SETUP_GUIDE.md) and [Makefile](Makefile).

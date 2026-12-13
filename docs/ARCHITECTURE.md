@@ -18,7 +18,9 @@ This document is the canonical architecture specification. The GitHub README rep
 
 ## A.1 Purpose and scope
 
-CineSentiment is an end-to-end binary sentiment classifier for English movie reviews. A fine-tuned DistilBERT encoder is evaluated under a fixed, stratified IMDB protocol and served through a production-style HTTP stack (Flask on port 8000; FastAPI v2 on port 8001). Classical TF-IDF baselines, bootstrap confidence intervals, and paired hypothesis tests are first-class artifacts—not afterthoughts.
+CineSentiment is an end-to-end binary sentiment classifier for English movie reviews. A fine-tuned DistilBERT encoder is evaluated under a fixed, stratified IMDb protocol and served through a coursework HTTP stack (Flask on the private Compose network; optional FastAPI v2 on port 8001). FastAPI v2 is opt-in and key-protected in production. Classical TF-IDF baselines, bootstrap confidence intervals, and paired hypothesis tests are first-class artifacts.
+
+This stack is production-style in selected implementation details, not a production or commercial service certification. See [Market Readiness](MARKET_READINESS.md) for the current release decision and unresolved external gates.
 
 **In scope:** data protocol, training/evaluation pipeline, inference path, explainability, optional RAG/agent extensions, observability, and deployment topology.  
 **Out of scope:** multi-domain transfer evaluation; high-stakes decision systems; **Model Context Protocol (MCP) servers** — this repository is a REST/ML service, not an MCP tool host.
@@ -30,12 +32,12 @@ CineSentiment is an end-to-end binary sentiment classifier for English movie rev
 | Attribute | Design response |
 |-----------|-----------------|
 | **Reproducibility** | Stratified splits with `random_state=42`; pinned `requirements-lock.txt`; `make capstone` as the single academic pipeline |
-| **Statistical honesty** | Test split reported once; bootstrap 95% CIs; McNemar and bootstrap Δ vs TF-IDF; no mock metrics |
-| **Availability** | Liveness `/health` and readiness `/health/ready`; Gunicorn workers; Kubernetes HPA |
-| **Integrity** | CSRF origin check, CORS allowlist, rate limits, CSP/HSTS in production |
+| **Statistical honesty** | The current pipeline excludes test results from model/threshold selection; evaluation writes 95% CIs, paired comparisons, and descriptive errors |
+| **Availability** | Liveness `/health` and dependency-aware readiness `/health/ready`; Gunicorn workers; Prometheus metrics aggregate across workers; deployment SLOs and recovery are operator responsibilities |
+| **Integrity** | CSRF origin check, CORS allowlist, Redis-backed rate limits/quotas, signed outbound webhooks, CSP/HSTS headers |
 | **Observability** | Prometheus `/metrics`; optional OpenTelemetry; MLflow / W&B experiment logs |
 | **Explainability** | Input × gradient token attribution; lexicon heuristic labelled as non-model |
-| **Operability** | Docker Compose, Helm, Istio manifests, Kind smoke cluster |
+| **Operability** | Docker Compose for controlled demos; Helm/Istio manifests are examples and need deployment-specific validation |
 
 ---
 
@@ -84,7 +86,7 @@ This is the **main runtime architecture**. Containers are independently deployab
 ```mermaid
 flowchart TB
     subgraph Clients["Clients"]
-        Browser["Browser<br/>frontend/ cinema UI<br/>optional /modern React SPA"]
+        Browser["Browser<br/>primary React workspace<br/>static compatibility pages"]
         Dev["Developer / CI<br/>curl, pytest, Playwright"]
     end
 
@@ -94,7 +96,7 @@ flowchart TB
     end
 
     subgraph Runtime["Application runtime"]
-        Flask["Flask + Gunicorn :8000<br/>backend/app.py<br/>product API, metrics, XAI, SSE"]
+        Flask["Flask + Gunicorn :8000<br/>backend/app.py + routes/<br/>product API, metrics, XAI, SSE"]
         FastAPI["FastAPI + Uvicorn :8001<br/>backend/fastapi_app.py<br/>v2 predict, RAG, agent"]
     end
 
@@ -138,8 +140,8 @@ flowchart TB
 
 | Container | Technology | Responsibility |
 |-----------|------------|----------------|
-| Cinema UI | HTML5, Bootstrap 5, Chart.js | Analyze, compare, metrics, insights, developer portal |
-| React SPA | Vite, React 18, TypeScript | Optional `/modern/` surface |
+| React workspace | Vite, React 18, TypeScript | Primary landing, full workspace, Analyze, Batch, Compare, model research, and API playground at `/modern/` |
+| Static compatibility UI | HTML, JavaScript, CSS | Older pages retained during migration; developer API deep link redirects to React |
 | Flask API | Flask 3, Gunicorn | Inference, explainability, stats, billing, webhooks |
 | FastAPI v2 | FastAPI, Uvicorn | Async predict, RAG, agent graph |
 | DistilBERT | PyTorch, Transformers | Local sequence classification (`max_length=256`) |
@@ -153,12 +155,11 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    subgraph Routes["HTTP routes — backend/app.py"]
-        R1["/api/predict<br/>/api/predict/stream"]
-        R2["/api/explain<br/>/api/aspects"]
-        R3["/api/metrics<br/>/api/stats-report<br/>/api/model-comparison"]
-        R4["/health<br/>/health/ready"]
-        R5["/api/rag/*<br/>/api/agent/analyze"]
+    subgraph Routes["HTTP routes — backend/app.py + backend/routes/"]
+        R1["app.py<br/>prediction · health · SSE"]
+        R2["routes/analytics.py<br/>metrics · curves · evaluation"]
+        R3["routes/developer.py<br/>usage · keys · webhooks · billing"]
+        R4["app.py<br/>explain · aspects · RAG · agent"]
     end
 
     subgraph Services["backend/services/"]
@@ -172,19 +173,25 @@ flowchart LR
 
     subgraph Core["Shared ML core"]
         Loader["model_loader.py<br/>local weights or HUB_MODEL_FALLBACK"]
-        MLCore["ml_core.py<br/>splits, metrics, bootstrap CI,<br/>McNemar, artifact I/O"]
+        MLCore["ml_core.py<br/>compatibility API"]
+        EvalCore["evaluation.py<br/>metrics, bootstrap CIs,<br/>calibration, report I/O"]
+        StatTests["statistical_tests.py<br/>paired inference, effects,<br/>multiple-comparison control"]
         Obs["observability.py<br/>Prometheus + OTEL"]
     end
 
     R1 --> Inf
     R2 --> XAI
     R2 --> Asp
+    R2 --> EvalCore
+    R2 --> StatTests
     R3 --> MLCore
     R4 --> Loader
     R5 --> RAG
     R5 --> Ag
     Inf --> Loader
     Inf --> MLCore
+    MLCore --> EvalCore
+    MLCore --> StatTests
     XAI --> Loader
     Ag --> Inf
     Ag --> RAG
@@ -197,27 +204,32 @@ flowchart LR
 
 ## A.6 Training and evaluation pipeline
 
-Offline science is a directed acyclic graph invoked by the Makefile. Training uses **train only**. Validation is for monitoring and threshold exploration. **Test metrics are reported once**.
+Offline science is a directed acyclic graph invoked by the Makefile. Exact normalized duplicate reviews are removed before splitting; both neural and classical models fit on **train only**. Validation selects the checkpoint and the inference window policy. The decision threshold remains fixed at 0.5; test results do not select either.
 
 ```mermaid
 flowchart TB
-    HF["Hugging Face IMDB<br/>datasets.load_dataset('imdb')"]
-    PP["scripts/data_preprocessing.py<br/>HTML strip · stratified 70/15/15 · seed 42"]
-    TrainCSV["data/raw/train.csv  n=35,000"]
-    ValCSV["data/raw/val.csv    n=7,500"]
-    TestCSV["data/raw/test.csv   n=7,500"]
+    HF["Hugging Face IMDB<br/>datasets.load_dataset('stanfordnlp/imdb')"]
+    PP["scripts/data_preprocessing.py<br/>HTML strip · deduplicate · stratified 70/15/15 · seed 42"]
+    TrainCSV["data/raw/train.csv  n=34,705"]
+    ValCSV["data/raw/val.csv    n=7,436"]
+    TestCSV["data/raw/test.csv   n=7,440"]
+    RT["Cornell Rotten Tomatoes test partition"]
+    FullReviews["Cornell polarity v2.0 · 2,000 full documents"]
 
     Base["scripts/baseline_tfidf.py<br/>TF-IDF + LR / NB / Linear SVM"]
     Train["scripts/model_training.py<br/>DistilBERT AdamW · 3 epochs · max_len 256"]
+    Policy["scripts/select_inference_policy.py<br/>validation F1 · model/data-hash bound"]
     LoRA["scripts/lora_finetune.py<br/>optional PEFT comparator"]
 
-    Eval["scripts/evaluate_model.py<br/>metrics · bootstrap 500 · calibration"]
-    Err["scripts/error_analysis.py<br/>FP/FN export"]
-    Hyp["scripts/hypothesis_tests.py<br/>McNemar · bootstrap Δ · Bonferroni"]
+    Eval["scripts/evaluate_model.py<br/>IMDB metrics · 2,000-draw CI · curves<br/>paired tests · FP/FN export"]
+    External["scripts/evaluate_external.py<br/>Rotten Tomatoes test only · transfer metrics"]
+    ExternalFull["scripts/evaluate_cornell_full_reviews.py<br/>full-document transfer metrics"]
+    Export["scripts/generate_insights_curves.py<br/>artifact → frontend assets"]
     Abl["scripts/ablation_study.py<br/>max_length / lr / epochs"]
     Sync["scripts/sync_stats_report.py"]
 
     Art["artifacts/results/evaluation.json"]
+    InferencePolicy["artifacts/results/inference_policy.json"]
     Docs["docs/STATS_REPORT.md"]
     UI["GET /api/metrics · /summary.html"]
 
@@ -232,16 +244,27 @@ flowchart TB
     Base --> Eval
     ValCSV --> Eval
     TestCSV --> Eval
+    Train --> Policy
+    ValCSV --> Policy
+    Policy --> InferencePolicy
+    InferencePolicy --> Eval
+    InferencePolicy --> External
+    InferencePolicy --> ExternalFull
     Eval --> Art
-    Art --> Err
-    Art --> Hyp
+    External --> ExternalArt["external_evaluation_rotten_tomatoes.json"]
+    ExternalFull --> FullReviewArt["external_evaluation_cornell_full_reviews.json"]
+    Train --> External
+    Base --> External
+    RT --> External
+    FullReviews --> ExternalFull
+    Art --> Export
     Train --> Abl
-    Hyp --> Sync
+    Art --> Sync
     Sync --> Docs
     Art --> UI
 ```
 
-**Caption (Figure A.4).** Academic pipeline. `make capstone` executes baseline → train → evaluate → error analysis → insight curves → hypothesis tests → pytest. The test split is not used for model selection.
+**Caption (Figure A.4).** Academic pipeline. `make capstone` fits baselines and DistilBERT, selects inference policy on validation, then writes primary and two separate transfer reports. Test data do not select the checkpoint, inference policy, or threshold. Earlier repository versions included IMDb test metrics, so the rerun remains a reanalysis rather than blind confirmation.
 
 ---
 
@@ -276,7 +299,7 @@ sequenceDiagram
     C-->>U: {label, sentiment, confidence, probability_positive}
 ```
 
-**Caption (Figure A.5).** Happy-path inference. Confidence is \(\max(P, 1-P)\). The same truncation length is used in training, evaluation, and serving.
+**Caption (Figure A.5).** Happy-path inference. Confidence is \(\max(P, 1-P)\). Training uses a 256-token span; evaluation and serving use the same validation-selected window aggregation policy.
 
 ---
 
@@ -367,7 +390,7 @@ flowchart LR
     Hyg["github-hygiene<br/>block secrets, weights, raw IMDB"]
     Lint["flake8 + black"]
     Sec["bandit + pip-audit"]
-    Test["pytest<br/>Python 3.10 / 3.11 / 3.12"]
+    Test["pytest<br/>Python 3.11 / 3.12 / 3.13"]
     K8s["Helm lint + YAML validate"]
     E2E["Playwright Chromium"]
     Dock["docker build"]
@@ -386,7 +409,7 @@ flowchart LR
     K8s --> Dock
 ```
 
-**Caption (Figure A.8).** GitHub Actions workflow `.github/workflows/ci-cd.yml`. Tests inject `HUB_MODEL_FALLBACK` so CI does not require committed DistilBERT weights. Hygiene fails the build if `data/raw/*.csv` or `*.safetensors` are tracked.
+**Caption (Figure A.8).** GitHub Actions workflow `.github/workflows/ci-cd.yml`. Pytest creates a tiny deterministic local model for API tests, avoiding a Hub download; the Playwright demo uses the development fallback. Hygiene fails the build if `data/raw/*.csv` or `*.safetensors` are tracked.
 
 ---
 
@@ -395,7 +418,7 @@ flowchart LR
 | Probe | Semantics |
 |-------|-----------|
 | `GET /health` | Liveness. Always process-alive; JSON includes `inference_ready`, `model_source`, `model_is_finetuned` |
-| `GET /health/ready` | Readiness. HTTP 200 only when prediction is allowed (local weights or explicit hub fallback) |
+| `GET /health/ready` | Readiness. HTTP 200 only when inference is available and required shared Redis is reachable |
 
 **Development:** if `sentiment_model/` lacks `model.safetensors` / `pytorch_model.bin` and `FLASK_ENV=development`, the loader selects `HUB_MODEL_FALLBACK` (`distilbert-base-uncased-finetuned-sst-2-english`) so the UI does not present a false “model loading” state.  
 **Production:** `SECRET_KEY` is required; CORS allowlist; CSRF on mutating routes; `RATE_LIMIT_*`; CSP + HSTS.
@@ -422,10 +445,10 @@ Configuration is environment-driven (`.env.example`). Never commit `.env`.
 
 | Layer | Path | Notes |
 |-------|------|-------|
-| Presentation | `frontend/`, `frontend-react/` | Multi-page cinema UI; optional React SPA |
-| Application | `backend/app.py`, `backend/fastapi_app.py` | Dual HTTP surfaces |
+| Presentation | `frontend-react/`, `frontend/` | Primary React workspace; older static pages remain for compatibility |
+| Application | `backend/app.py`, `backend/routes/`, `backend/fastapi_app.py` | Flask runtime, grouped analytics/developer routes, optional FastAPI surface |
 | Domain services | `backend/services/` | Inference, XAI, RAG, aspects, billing |
-| Statistical core | `backend/ml_core.py` | Metrics, CIs, McNemar, artifact I/O |
+| Statistical core | `backend/evaluation.py`, `backend/statistical_tests.py`, `backend/ml_core.py` | Metrics, intervals, paired tests, report builders, compatibility exports |
 | Pipeline | `scripts/` | Train, evaluate, baseline, ablation, RAG index |
 | Evidence | `artifacts/results/` | Versioned evaluation for UI and reports |
 | Notebooks | `notebooks/` | EDA, error analysis, model comparison |
@@ -442,9 +465,9 @@ Full tree: [PROJECT_STRUCTURE.md](../PROJECT_STRUCTURE.md).
 |----------|-----------|-------------|
 | DistilBERT over BERT-base | 40% smaller, ~60% faster; sufficient for binary IMDB at capstone compute | Slight capacity trade-off vs full BERT |
 | Dual Flask + FastAPI | Flask already serves static UI and academic routes; FastAPI adds typed v2 without breaking examiners’ URLs | Two processes to operate |
-| Test split reported once | Prevents inadvertent test-set tuning | Validation used only for monitoring |
-| Bootstrap percentile CI (500) | Non-parametric; no normality assumption on accuracy | Wider intervals than analytic binomial CIs |
-| Honest non-significance | McNemar p ≈ 0.15 vs TF-IDF | DistilBERT is shipped for product flexibility, not a claimed significant win |
+| Test excluded from selection | Prevents test-based model or threshold tuning | The evaluation step records metrics and planned comparisons |
+| Class-stratified bootstrap (2,000) | Preserves the split's label counts and reports sampling uncertainty | Intervals are conditional on observed class balance |
+| Honest paired comparisons | McNemar and paired bootstrap tests use the same held-out rows | Non-significance is not interpreted as equivalence |
 | Hub fallback in development | UI remains demonstrable without 250+ MB weights in git | Production must set weights or an explicit fallback |
 
 ---

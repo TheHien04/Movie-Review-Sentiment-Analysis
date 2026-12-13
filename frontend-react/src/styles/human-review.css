@@ -1,0 +1,39 @@
+.human-review-card { display: grid; gap: 15px; padding: clamp(19px, 3vw, 27px); border: 1px solid var(--cs-line); border-radius: var(--cs-radius-lg); background: linear-gradient(135deg, color-mix(in srgb, var(--cs-positive) 5%, var(--cs-surface)), var(--cs-surface)); box-shadow: var(--cs-shadow); }
+.human-review-card__heading { display: flex; align-items: start; justify-content: space-between; gap: 18px; padding-bottom: 13px; border-bottom: 1px solid var(--cs-line); }
+.human-review-card__heading .panel-kicker { margin: 0 0 7px; }
+.human-review-card__heading h2 { margin: 0; color: var(--cs-paper); font: 400 clamp(25px, 3vw, 34px)/1.08 var(--cs-display); letter-spacing: -.04em; }
+.human-review-card__heading p:last-child { max-width: 650px; margin: 7px 0 0; color: var(--cs-muted); font-size: 10px; line-height: 1.65; }
+.human-review-card__badge { flex: 0 0 auto; padding: 7px 9px; border: 1px solid color-mix(in srgb, var(--cs-positive) 35%, var(--cs-line)); border-radius: 999px; color: var(--cs-positive); font-size: 8px; font-weight: 750; letter-spacing: .08em; }
+.human-review-form { display: grid; gap: 8px; }
+.human-review-form > label { color: var(--cs-paper); font-size: 10px; font-weight: 650; }
+.human-review-form__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.human-review-form select { min-width: min(100%, 250px); min-height: 42px; padding: 0 11px; border: 1px solid var(--cs-line); border-radius: var(--cs-radius-sm); background: var(--cs-bg-raised); color: var(--cs-paper); font: 500 10px/1 var(--cs-font); }
+.human-review-form small { color: var(--cs-muted); font-size: 9px; line-height: 1.6; }
+.human-review-form select:focus-visible, .human-review-card button:focus-visible { outline: 2px solid var(--cs-accent-strong); outline-offset: 2px; }
+.human-review-form .btn { min-height: 42px; font-size: 10px; }
+.human-review-form .btn:disabled { cursor: not-allowed; }
+.human-review-message, .human-review-empty { margin: 0; color: var(--cs-positive); font-size: 10px; line-height: 1.55; }
+.human-review-message.is-error { color: var(--cs-negative); }
+.human-review-empty { color: var(--cs-muted); }
+.human-review-saved { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--cs-line); }
+.human-review-saved__heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.human-review-saved__heading > strong { color: var(--cs-paper); font-size: 10px; }
+.human-review-saved__heading > div { display: flex; flex-wrap: wrap; gap: 12px; }
+.human-review-text-button { padding: 4px 0; border: 0; background: transparent; color: var(--cs-accent-strong); font: 650 9px/1.2 var(--cs-font); cursor: pointer; }
+.human-review-text-button.is-muted { color: var(--cs-muted); }
+.human-review-saved > ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.human-review-saved > ul > li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-height: 36px; padding: 6px 9px; border: 1px solid var(--cs-line); border-radius: var(--cs-radius-sm); background: color-mix(in srgb, var(--cs-bg) 38%, var(--cs-surface)); color: var(--cs-muted); font-size: 9px; }
+.human-review-label-chip { padding: 4px 7px; border: 1px solid var(--cs-line); border-radius: 999px; color: var(--cs-paper); font-size: 8px; font-weight: 700; }
+.human-review-label-chip.is-fresh { border-color: color-mix(in srgb, var(--cs-positive) 40%, var(--cs-line)); color: var(--cs-positive); }
+.human-review-label-chip.is-rotten { border-color: color-mix(in srgb, var(--cs-negative) 40%, var(--cs-line)); color: var(--cs-negative); }
+.human-review-label-chip.is-uncertain { border-color: color-mix(in srgb, var(--cs-warning) 40%, var(--cs-line)); color: var(--cs-warning); }
+.human-review-saved > ul > li > button { margin-left: auto; padding: 5px; border: 0; background: transparent; color: var(--cs-muted); font: 600 8px/1 var(--cs-font); cursor: pointer; }
+.human-review-saved > ul > li > button:hover, .human-review-text-button:hover { color: var(--cs-paper); }
+.human-review-saved > small { color: var(--cs-muted); font-size: 8px; }
+
+@media (max-width: 620px) {
+  .human-review-card__heading { flex-direction: column; }
+  .human-review-saved__heading { align-items: start; flex-direction: column; }
+  .human-review-form__actions { align-items: stretch; flex-direction: column; }
+  .human-review-form select { width: 100%; }
+}

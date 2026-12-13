@@ -33,6 +33,19 @@ class TestHealth:
         assert data.get("version") == EXPECTED_VERSION
         assert "inference_ready" in data
         assert "inference_message" in data
+        assert data["model_source"] == "hub_fallback"
+        assert data["model_is_finetuned"] is False
+        assert data["inference_ready"] is True
+
+    def test_untrained_model_requires_explicit_fallback(self, monkeypatch, tmp_path):
+        from backend import model_loader
+
+        monkeypatch.setattr(model_loader, "MODEL_DIR", str(tmp_path))
+        monkeypatch.setenv("FLASK_ENV", "production")
+        monkeypatch.setenv("HUB_MODEL_FALLBACK", "")
+        monkeypatch.setenv("ALLOW_UNTRAINED_BASE", "false")
+        with pytest.raises(RuntimeError, match="No trained model weights"):
+            model_loader.load_inference_bundle()
 
     def test_health_ready(self, client):
         r = client.get("/health/ready")
@@ -85,7 +98,7 @@ class TestStatsReport:
     def test_serve_summary_html(self, client):
         r = client.get("/summary.html")
         assert r.status_code == 200
-        assert b"STATISTICS REPORT" in r.data
+        assert b"statistical report" in r.data.lower()
 
     def test_api_path_not_served_as_static_file(self, client):
         r = client.get("/api/nonexistent-endpoint-xyz")
@@ -160,7 +173,7 @@ class TestInsightsPage:
     def test_serve_insights_html(self, client):
         r = client.get("/insights.html")
         assert r.status_code == 200
-        assert b"RESEARCH INSIGHTS" in r.data
+        assert b"research insights" in r.data.lower()
 
 
 class TestExplainAPI:
@@ -263,7 +276,8 @@ class TestAspectsAPI:
 
 
 class TestDeveloperAPI:
-    def test_developer_me_demo_key(self, client):
+    def test_developer_me_demo_key(self, client, monkeypatch):
+        monkeypatch.setenv("API_KEYS_DEMO", "true")
         r = client.get("/api/developer/me", headers={"X-API-Key": "csk_demo_cinesentiment_local"})
         assert r.status_code == 200
         data = json.loads(r.data)
@@ -362,12 +376,14 @@ class TestMetricsAPI:
 
 
 class TestDatasetAPI:
-    def test_dataset_info_from_raw_data(self, client):
+    def test_dataset_info_uses_small_sample_fixture(self, client):
         r = client.get("/api/dataset-info")
         assert r.status_code == 200
         data = json.loads(r.data)
         assert data["data_source"] == "measured"
-        assert data["statistics"]["train_samples"] > 1000
+        assert data["statistics"]["train_samples"] == 15
+        assert data["statistics"]["val_samples"] == 5
+        assert data["statistics"]["test_samples"] == 0
         assert len(data["samples"]) > 0
 
 
@@ -402,7 +418,7 @@ class TestOpenAPI:
         r = client.get("/api/docs", follow_redirects=True)
         assert r.status_code == 200
         assert b"swagger" in r.data.lower()
-        assert b"API REFERENCE" in r.data
+        assert b"api reference" in r.data.lower()
 
 
 class TestCapstoneStatus:
@@ -418,7 +434,7 @@ class TestCapstoneStatus:
     def test_serve_checklist_html(self, client):
         r = client.get("/checklist.html")
         assert r.status_code == 200
-        assert b"DEFENSE CHECKLIST" in r.data
+        assert b"project readiness" in r.data.lower()
         assert b"checklist-page.css" in r.data
 
     def test_evaluation_artifact_strict_json(self, client):

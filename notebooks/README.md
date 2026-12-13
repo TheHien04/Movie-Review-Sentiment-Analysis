@@ -2,10 +2,10 @@
 
 | # | Notebook | Purpose | Prerequisite |
 |---|----------|---------|--------------|
-| 01 | `01_eda_imdb.ipynb` | Exploratory data analysis (balance, length, vocabulary) | `data/raw/*.csv` |
-| 02 | `02_error_analysis.ipynb` | FP/FN qualitative + charts for defense | `make error-analysis` |
-| 03 | `03_model_comparison.ipynb` | DistilBERT vs baselines + hypothesis tests | `make capstone` or evaluate+baseline |
-| 04 | `04_llm_baseline.ipynb` | LLM zero-shot vs DistilBERT (demo or OpenAI) | `make llm-baseline` |
+| 01 | `01_eda_imdb.ipynb` | Training-only EDA: balance, length, vocabulary | `data/raw/train.csv` |
+| 02 | `02_error_analysis.ipynb` | Exploratory FP/FN and confidence analysis on validation | `make evaluate` |
+| 03 | `03_model_comparison.ipynb` | Validation comparisons; final test inference is summarized from the artifact | `make capstone` or evaluate+baseline |
+| 04 | `04_llm_baseline.ipynb` | Exploratory LLM zero-shot comparison on validation | `make llm-baseline` |
 
 ## Run all (export HTML to `artifacts/results/`)
 

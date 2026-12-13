@@ -16,7 +16,7 @@ Multi-page static UI served by Flask (`backend/app.py` → `frontend/`).
 
 | File | `data-page` | Controller | Purpose |
 |------|-------------|------------|---------|
-| `index.html` | `home` | `home-status.js`, `home-stats.js` | Landing, pricing |
+| `index.html` | `home` | `home-status.js`, `home-stats.js` | Product landing and workflow entry points |
 | `batch.html` | `analyze` | `main.js`, `integrate-utils.js` | Single + batch predict |
 | `compare.html` | `compare` | `compare-page.js` | A/B review comparison |
 | `evaluation.html` | `evaluation` | `evaluation-page.js` | Metrics dashboard |
@@ -25,15 +25,15 @@ Multi-page static UI served by Flask (`backend/app.py` → `frontend/`).
 | `dataset.html` | `dataset` | `dataset-page.js` | IMDB explorer |
 | `checklist.html` | `checklist` | `checklist-page.js` | Ops / capstone health |
 | `api-docs.html` | `api-docs` | Swagger UI | REST reference |
+| `/modern/` | React Router | `frontend-react/src` | Alternate workspace with the shared brand system |
 
-## CSS load order (every page)
+## Shared interface
 
-1. `design-system.css` — tokens, focus, a11y
-2. `cinema-theme.css` — brand, hero, nav
-3. `theme.css` — light/dark variables
-4. Page CSS (`batch.css`, `data-viz.css`, …)
-5. `layout-polish.css` — grids, pricing, tables
-6. `cinema-unified.css` — cross-page polish
+`app-theme.css` is the shared layer loaded after page-specific visualization and interaction styles. It owns the color and type tokens, navigation, page headers, controls, surfaces, data tables, focus states, and responsive behavior. `index.html` adds `homepage.css` above that layer for its landing-page composition. The React workspace loads the same shared stylesheet. This replaces the former overlapping design-system, shared, and cinema override layers.
+
+The shared layer uses native CSS container queries and progressive cross-page view transitions. Both enhancements have ordinary layout/navigation fallbacks; reduced-motion preferences disable the transitions. Typography uses system fonts, with no remote font import.
+
+`assets/cinesentiment-mascot.svg` is the original CineSentiment reel-sprite mark, used in the navigation and page headers across both interfaces.
 
 ## Shared scripts
 

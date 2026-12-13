@@ -116,6 +116,8 @@
   const confusionSection = document.querySelector('.confusion-section');
   const summaryBox = document.getElementById('summary-box');
   const labelCanvas = document.getElementById('label-chart');
+  const labelCenter = document.getElementById('label-chart-center');
+  const labelSummary = document.getElementById('label-distribution-summary');
   const datasetSplitCanvas = document.getElementById('dataset-split-chart');
   const metricsComparisonCanvas = document.getElementById('metrics-comparison-chart');
   const loadingEl = document.getElementById('eval-loading');
@@ -202,6 +204,124 @@
       });
   }
 
+  function renderTransferCard(report, descriptor) {
+    const card = document.createElement('article');
+    card.className = 'transfer-card';
+    const title = document.createElement('h3');
+    title.textContent = descriptor.title;
+    card.appendChild(title);
+
+    if (!report || !report.dataset || !report.results || !report.results.distilbert) {
+      const unavailable = document.createElement('p');
+      unavailable.className = 'chart-note';
+      unavailable.textContent = 'Report unavailable. Regenerate the external evaluation artifact.';
+      card.appendChild(unavailable);
+      return card;
+    }
+
+    const dataset = report.dataset;
+    const modelResult = report.results.distilbert;
+    const metrics = modelResult.metrics || modelResult;
+    const sampleCount = Number(dataset.n_samples);
+    const count = document.createElement('p');
+    count.className = 'transfer-card__count';
+    count.textContent = (Number.isFinite(sampleCount) && sampleCount > 0
+      ? sampleCount.toLocaleString()
+      : '—') +
+      ' samples · ' + descriptor.unit;
+    card.appendChild(count);
+    const sourceName = dataset.repository || dataset.name;
+    if (sourceName) {
+      const source = document.createElement('p');
+      source.className = 'transfer-card__source';
+      source.textContent = 'Source: ' + sourceName;
+      card.appendChild(source);
+    }
+
+    const list = document.createElement('dl');
+    list.className = 'transfer-metrics';
+    [
+      ['Accuracy', 'accuracy'],
+      ['F1', 'f1'],
+      ['ROC-AUC', 'roc_auc'],
+    ].forEach(function (entry) {
+      const value = metrics[entry[1]];
+      if (typeof value !== 'number' || !Number.isFinite(value)) return;
+      const metric = document.createElement('div');
+      metric.className = 'transfer-metric';
+      const term = document.createElement('dt');
+      term.textContent = entry[0];
+      const detail = document.createElement('dd');
+      detail.textContent = (value * 100).toFixed(1) + '%';
+      const bounds = metrics.confidence_intervals && metrics.confidence_intervals[entry[1]];
+      if (
+        bounds &&
+        Number.isFinite(bounds.low) &&
+        Number.isFinite(bounds.high)
+      ) {
+        const interval = document.createElement('small');
+        interval.textContent = '95% CI ' + (bounds.low * 100).toFixed(1) +
+          '–' + (bounds.high * 100).toFixed(1);
+        detail.appendChild(interval);
+      }
+      metric.append(term, detail);
+      list.appendChild(metric);
+    });
+    card.appendChild(list);
+
+    [dataset.label_method, dataset.note].filter(Boolean).forEach(function (text) {
+      const note = document.createElement('p');
+      note.className = 'transfer-card__note';
+      note.textContent = text;
+      card.appendChild(note);
+    });
+    return card;
+  }
+
+  function isTransferReportReady(report) {
+    return Boolean(
+      report && report.dataset && report.results && report.results.distilbert
+    );
+  }
+
+  function loadTransferEvaluation() {
+    const content = document.getElementById('transfer-evaluation-content');
+    if (!content) return Promise.resolve();
+    const status = document.getElementById('transfer-evaluation-status');
+    const reports = [
+      {
+        file: 'external_evaluation_rotten_tomatoes.json',
+        title: 'Cornell Rotten Tomatoes corpus',
+        unit: 'short review snippets',
+      },
+      {
+        file: 'external_evaluation_cornell_full_reviews.json',
+        title: 'Cornell polarity v2.0',
+        unit: 'full reviews',
+      },
+    ];
+    return Promise.all(reports.map(function (item) {
+      return fetchJson(window.apiUrl('/artifacts/results/' + item.file), {
+        timeout: 8000,
+        optional: true,
+      });
+    })).then(function (data) {
+      content.replaceChildren();
+      reports.forEach(function (item, index) {
+        content.appendChild(renderTransferCard(data[index], item));
+      });
+      content.setAttribute('aria-busy', 'false');
+      if (status) {
+        const available = data.filter(isTransferReportReady).length;
+        status.textContent = 'Loaded ' + available + ' of ' + reports.length +
+          ' external evaluation reports.';
+      }
+    }).catch(function () {
+      content.setAttribute('aria-busy', 'false');
+      if (status) status.textContent = 'External evaluation reports could not be loaded.';
+    });
+  }
+
   function renderMetrics(metrics, threshold) {
     let CC;
     try {
@@ -244,12 +364,12 @@
         { name: 'Recall', key: 'recall', value: metrics.recall, tip: 'TP / (TP + FN)' },
       ];
       if (typeof metrics.roc_auc === 'number') {
-        items.push({ name: 'ROC-AUC', key: null, value: metrics.roc_auc, tip: 'Area under ROC' });
+        items.push({ name: 'ROC-AUC', key: 'roc_auc', value: metrics.roc_auc, tip: 'Area under ROC' });
       }
       if (typeof metrics.average_precision === 'number') {
         items.push({
           name: 'AP',
-          key: null,
+          key: 'average_precision',
           value: metrics.average_precision,
           tip: 'Area under PR curve (average precision)',
         });
@@ -262,8 +382,8 @@
             ' <span class="info-badge" title="' +
             m.tip +
             '">i</span></div><div><strong>' +
-            ((m.value || 0) * 100).toFixed(2) +
-            '%</strong>' +
+            pct(m.value) +
+            '</strong>' +
             (m.key ? metricCiHtml(m.key, cis) : '') +
             '</div></div>'
           );
@@ -275,12 +395,15 @@
       if (metricsComparisonChart) metricsComparisonChart.destroy();
       const rocPct =
         typeof metrics.roc_auc === 'number' ? metrics.roc_auc * 100 : null;
+      const apPct =
+        typeof metrics.average_precision === 'number' ? metrics.average_precision * 100 : null;
       const barData = CC.metricsBarDataset(
         metrics.accuracy * 100,
         metrics.f1 * 100,
         metrics.precision * 100,
         metrics.recall * 100,
-        rocPct
+        rocPct,
+        apPct
       );
       const barOpts = CC.baseOptions('bar', {
         maintainAspectRatio: false,
@@ -322,33 +445,34 @@
 
     if (confusionSection && metrics.confusion_matrix) {
       const cm = metrics.confusion_matrix;
-      const max = Math.max(cm[0][0], cm[0][1], cm[1][0], cm[1][1], 1);
-      const cell = function (v) {
-        const style = CC ? CC.confusionCellStyle(v, max) : '';
+      const cell = function (value, rowTotal, correct, detail) {
+        const share = rowTotal > 0 ? ((value / rowTotal) * 100).toFixed(1) + '%' : '—';
         return (
-          '<td style="' +
-          style +
-          '">' +
-          v +
+          '<td class="cm-cell ' + (correct ? 'cm-cell--correct' : 'cm-cell--error') + '">' +
+          '<strong>' + Number(value).toLocaleString() + '</strong>' +
+          '<small>' + share + ' · ' + detail + '</small>' +
           '</td>'
         );
       };
+      const negativeTotal = Number(cm[0][0]) + Number(cm[0][1]);
+      const positiveTotal = Number(cm[1][0]) + Number(cm[1][1]);
       const old = confusionSection.querySelector('.cm-table-wrap');
       if (old) old.remove();
       confusionSection.insertAdjacentHTML(
         'beforeend',
         '<div class="cm-table-wrap"><table class="cm-table">' +
-          '<thead><tr><th></th><th>Pred 0 (Rotten)</th><th>Pred 1 (Fresh)</th></tr></thead>' +
+          '<caption class="visually-hidden">Observed sentiment by predicted sentiment. Cell percentages are calculated within each observed class.</caption>' +
+          '<thead><tr><th scope="col">Actual class</th><th scope="col">Predicted 0 · Rotten</th><th scope="col">Predicted 1 · Fresh</th></tr></thead>' +
           '<tbody>' +
-          '<tr><th>True 0</th>' +
-          cell(cm[0][0]) +
-          cell(cm[0][1]) +
+          '<tr><th scope="row">True 0 · Rotten</th>' +
+          cell(cm[0][0], negativeTotal, true, 'correct') +
+          cell(cm[0][1], negativeTotal, false, 'false positive') +
           '</tr>' +
-          '<tr><th>True 1</th>' +
-          cell(cm[1][0]) +
-          cell(cm[1][1]) +
+          '<tr><th scope="row">True 1 · Fresh</th>' +
+          cell(cm[1][0], positiveTotal, false, 'false negative') +
+          cell(cm[1][1], positiveTotal, true, 'correct') +
           '</tr>' +
-          '</tbody></table></div>'
+          '</tbody></table><p class="cm-table-note">Percentages are row-wise; each row describes predictions for one actual class.</p></div>'
       );
     }
 
@@ -356,21 +480,39 @@
       const ld = metrics.label_distribution;
       const neg = Array.isArray(ld) ? ld[0] : ld.negative || 0;
       const pos = Array.isArray(ld) ? ld[1] : ld.positive || 0;
+      const total = Number(neg) + Number(pos);
+      if (labelCenter) {
+        labelCenter.innerHTML = '<strong>n = ' + total.toLocaleString() + '</strong><span>reviews</span>';
+      }
+      if (labelSummary) {
+        labelSummary.innerHTML = [
+          { name: 'Rotten · negative', value: Number(neg), color: 'rotten' },
+          { name: 'Fresh · positive', value: Number(pos), color: 'fresh' },
+        ].map(function (item) {
+          const share = total > 0 ? (item.value / total * 100).toFixed(1) + '%' : '—';
+          return '<li><span class="class-swatch class-swatch--' + item.color + '" aria-hidden="true"></span>' +
+            '<span class="class-name">' + item.name + '</span><strong>' +
+            item.value.toLocaleString() + ' · ' + share + '</strong></li>';
+        }).join('');
+      }
+      labelCanvas.setAttribute(
+        'aria-label',
+        'Evaluation class distribution: Rotten ' + Number(neg).toLocaleString() +
+          ', Fresh ' + Number(pos).toLocaleString() + ', total ' + total.toLocaleString()
+      );
       if (labelChart) labelChart.destroy();
-      const pieOpts = CC.baseOptions('pie', {
+      const pieOpts = CC.baseOptions('doughnut', {
         maintainAspectRatio: false,
+        cutout: '68%',
         plugins: {
-          legend: {
-            position: 'bottom',
-            labels: { color: CC.colors.legend, padding: 10, boxWidth: 14, font: { size: 11 } },
-          },
+          legend: { display: false },
         },
-        layout: { padding: { top: 8, bottom: 16, left: 8, right: 8 } },
+        layout: { padding: 8 },
       });
       (window.requestAnimationFrame || setTimeout)(function () {
         labelChart = new Chart(labelCanvas, {
           type: 'doughnut',
-          data: CC.labelDataset([neg, pos]),
+          data: CC.labelDataset([Number(neg), Number(pos)]),
           options: pieOpts,
         });
       }, 0);
@@ -410,40 +552,47 @@
       desc.innerHTML =
         'Key metrics on the <strong>' +
         label +
-        '</strong> split (sklearn). Point estimates include <strong>95% bootstrap CI</strong> when available. Adjust threshold below to explore precision–recall trade-off.';
+        '</strong> split. Point estimates include <strong>95% bootstrap CI</strong> when available. ' +
+        (split === 'test'
+          ? 'The test threshold is locked at 50%; explore thresholds on validation.'
+          : 'Adjust the threshold below to explore precision–recall trade-offs.');
     }
   }
 
   function loadStatisticalSummary(split) {
     const useSplit = split || currentSplit;
-    return loadArtifactMetrics(useSplit)
-      .then(function (metrics) {
-        if (metrics && metrics.confusion_matrix) {
-          renderDerivedStats(derivedFromCm(metrics.confusion_matrix), null);
+    const url = window.apiUrl('/api/statistical-summary?split=' + encodeURIComponent(useSplit));
+    return fetchJson(url, { timeout: 10000, optional: true })
+      .then(function (summary) {
+        if (lastMetricsSplit !== useSplit) return;
+        const current = lastMetricsSplit === useSplit ? lastMetricsSnapshot : null;
+        const currentDerived = current && current.confusion_matrix
+          ? derivedFromCm(current.confusion_matrix)
+          : null;
+        if (summary && (summary.derived || currentDerived)) {
+          renderDerivedStats(currentDerived || summary.derived, summary.optimal_threshold);
           return;
         }
-        throw new Error('no artifact');
+        return loadArtifactMetrics(useSplit).then(function (artifactMetrics) {
+          if (lastMetricsSplit !== useSplit) return;
+          const derived = currentDerived || (artifactMetrics && artifactMetrics.confusion_matrix
+            ? derivedFromCm(artifactMetrics.confusion_matrix)
+            : null);
+          renderDerivedStats(derived, null);
+        });
       })
-      .catch(function () {
-        const url =
-          window.apiUrl('/api/statistical-summary?split=' + encodeURIComponent(useSplit));
-        return fetchJson(url, { timeout: 10000, optional: true })
-          .then(function (data) {
-            if (data && data.derived) {
-              renderDerivedStats(data.derived, data.optimal_threshold);
-            }
-          })
-          .catch(function (err) {
-            console.warn('[Eval] statistical summary:', err);
-          });
+      .catch(function (err) {
+        console.warn('[Eval] statistical summary:', err);
       });
   }
 
   let lastMetricsSnapshot = null;
   let lastMetricsSplit = 'val';
   let lastMetricsThreshold = 0.5;
+  let metricsRequestId = 0;
 
-  function finishMetricsRender(metrics, threshold, useSplit) {
+  function finishMetricsRender(metrics, threshold, useSplit, requestId) {
+    if (requestId !== metricsRequestId) return;
     if (loadingEl) loadingEl.style.display = 'none';
     showMetricsSkeleton(false);
     if (errorEl) errorEl.style.display = 'none';
@@ -476,19 +625,31 @@
       'Precision: ' + pct(m.precision),
       'Recall: ' + pct(m.recall),
       'ROC-AUC: ' + (typeof m.roc_auc === 'number' ? m.roc_auc.toFixed(4) : '—'),
+      'Average precision (AP): ' + (typeof m.average_precision === 'number' ? m.average_precision.toFixed(4) : '—'),
     ];
     lines.forEach(function (line) {
       doc.text(line, 40, y);
       y += 16;
     });
-    const cmCanvas = document.getElementById('confusion-matrix-chart');
-    const cmpCanvas = document.getElementById('metrics-comparison-chart');
-    if (cmCanvas && cmCanvas.width) {
-      try {
-        doc.addImage(cmCanvas.toDataURL('image/png'), 'PNG', 40, y, 220, 140);
-        y += 155;
-      } catch (_) { /* skip */ }
+    const cm = m.confusion_matrix;
+    if (Array.isArray(cm) && cm.length === 2 && Array.isArray(cm[0]) && Array.isArray(cm[1])) {
+      const negativeTotal = Number(cm[0][0]) + Number(cm[0][1]);
+      const positiveTotal = Number(cm[1][0]) + Number(cm[1][1]);
+      const rowPct = function (value, total) {
+        return total > 0 ? (Number(value) / total * 100).toFixed(1) + '%' : '—';
+      };
+      doc.setFontSize(11);
+      doc.text('Confusion matrix · counts with row percentages', 40, y);
+      y += 15;
+      doc.setFontSize(9);
+      doc.text('Actual Rotten: ' + Number(cm[0][0]).toLocaleString() + ' correct (' + rowPct(cm[0][0], negativeTotal) +
+        '); ' + Number(cm[0][1]).toLocaleString() + ' false positives (' + rowPct(cm[0][1], negativeTotal) + ').', 40, y);
+      y += 13;
+      doc.text('Actual Fresh: ' + Number(cm[1][1]).toLocaleString() + ' correct (' + rowPct(cm[1][1], positiveTotal) +
+        '); ' + Number(cm[1][0]).toLocaleString() + ' false negatives (' + rowPct(cm[1][0], positiveTotal) + ').', 40, y);
+      y += 22;
     }
+    const cmpCanvas = document.getElementById('metrics-comparison-chart');
     if (cmpCanvas && cmpCanvas.width) {
       try {
         doc.addImage(cmpCanvas.toDataURL('image/png'), 'PNG', 40, y, 220, 120);
@@ -500,7 +661,7 @@
     }
   }
 
-  function loadMetricsFromApi(threshold, recompute, useSplit) {
+  function loadMetricsFromApi(threshold, recompute, useSplit, requestId) {
     const url =
       API_METRICS +
       '?split=' +
@@ -517,15 +678,24 @@
       .then(function (data) {
         const metrics = normalizeMetrics(data);
         if (!metrics) throw new Error(data.error || 'Invalid metrics response');
-        finishMetricsRender(metrics, threshold, useSplit);
+        finishMetricsRender(metrics, threshold, useSplit, requestId);
         return metrics;
       });
   }
 
   function loadMetrics(threshold, recompute, split) {
+    const requestId = ++metricsRequestId;
     const useSplit = split || currentSplit;
     currentSplit = useSplit;
+    if (useSplit === 'test') threshold = 0.5;
     currentThreshold = threshold;
+    const slider = document.getElementById('threshold-slider');
+    const valueSpan = document.getElementById('threshold-value');
+    if (slider) {
+      slider.disabled = useSplit === 'test';
+      slider.value = String(threshold);
+    }
+    if (valueSpan) valueSpan.textContent = Math.round(threshold * 100) + '%';
     updateMetricsSplitDesc(useSplit);
     if (errorEl) errorEl.style.display = 'none';
 
@@ -539,13 +709,15 @@
         }
       }
       showMetricsSkeleton(true);
-      return loadMetricsFromApi(threshold, true, useSplit).catch(function (err) {
+      return loadMetricsFromApi(threshold, true, useSplit, requestId).catch(function (err) {
+        if (requestId !== metricsRequestId) return;
         console.error('[Eval] metrics recompute:', err);
         if (loadingEl) loadingEl.style.display = 'none';
         showMetricsSkeleton(false);
         return loadArtifactMetrics(useSplit).then(function (metrics) {
+          if (requestId !== metricsRequestId) return;
           if (metrics) {
-            finishMetricsRender(metrics, threshold, useSplit);
+            finishMetricsRender(metrics, threshold, useSplit, requestId);
             if (window.toast) {
               window.toast.warning(
                 'Using saved metrics',
@@ -566,15 +738,18 @@
     showMetricsSkeleton(true);
     return loadArtifactMetrics(useSplit)
       .then(function (metrics) {
+        if (requestId !== metricsRequestId) return metrics;
         if (metrics) {
-          finishMetricsRender(metrics, threshold, useSplit);
+          finishMetricsRender(metrics, threshold, useSplit, requestId);
           return metrics;
         }
         throw new Error('No evaluation artifact');
       })
       .catch(function (artifactErr) {
+        if (requestId !== metricsRequestId) return;
         console.warn('[Eval] artifact metrics:', artifactErr);
-        return loadMetricsFromApi(threshold, false, useSplit).catch(function (err) {
+        return loadMetricsFromApi(threshold, false, useSplit, requestId).catch(function (err) {
+          if (requestId !== metricsRequestId) return;
           console.error('[Eval] metrics:', err);
           if (loadingEl) loadingEl.style.display = 'none';
           showMetricsSkeleton(false);
@@ -655,6 +830,15 @@
     return sign + (v * 100).toFixed(2) + ' pp';
   }
 
+  function pairedScoreDelta(metric, asPercent) {
+    if (!metric || !Number.isFinite(metric.mean_diff)) return '—';
+    const format = function (value) {
+      const sign = value >= 0 ? '+' : '';
+      return asPercent ? sign + (value * 100).toFixed(2) + ' pp' : sign + value.toFixed(4);
+    };
+    return format(metric.mean_diff) + ' (' + format(metric.ci_low) + '–' + format(metric.ci_high) + ')';
+  }
+
   function cellWithCi(value, key, cis) {
     let html = pct(value);
     if (cis && cis[key]) {
@@ -692,7 +876,7 @@
         '</td><td>' +
         cellWithCi(row.roc_auc, 'roc_auc', cis) +
         '</td><td>' +
-        pct(row.average_precision) +
+        cellWithCi(row.average_precision, 'average_precision', cis) +
         '</td></tr>';
     });
     html += '</tbody></table>';
@@ -700,6 +884,7 @@
 
     if (deltasEl && data.deltas) {
       const d = data.deltas;
+      const paired = data.paired_probability_score_difference || {};
       deltasEl.innerHTML =
         '<p class="chart-note"><strong>Δ (DistilBERT − TF-IDF):</strong> ' +
         'Acc ' +
@@ -713,7 +898,13 @@
         ' · AUC ' +
         pctDelta(d.roc_auc) +
         (data.delta_note ? ' — <span title="' + escapeHtml(data.delta_note) + '">ℹ</span>' : '') +
-        '</p>';
+        '</p><p class="chart-note"><strong>Paired score Δ (simultaneous FW95 CI):</strong> ' +
+        'ROC-AUC ' + pairedScoreDelta(paired.roc_auc, true) +
+        ' · AP ' + pairedScoreDelta(paired.average_precision, true) +
+        ' · Brier ' + pairedScoreDelta(paired.brier_score, false) +
+        ' · log loss ' + pairedScoreDelta(paired.log_loss, false) +
+        ' · ECE ' + pairedScoreDelta(paired.ece_10_bin, false) +
+        '. Bonferroni-adjusted family-wise coverage across 21 paired metric gaps; no separate score p-values.</p>';
     } else if (deltasEl) {
       deltasEl.innerHTML = '';
     }
@@ -730,7 +921,7 @@
     if (!cis || !cis[key]) return '';
     const c = cis[key];
     return (
-      '<span class="metric-ci" title="95% bootstrap CI (500 resamples, percentile method)">' +
+      '<span class="metric-ci" title="95% bootstrap CI (2,000 class-stratified resamples, percentile method)">' +
       '95% CI: ' +
       (c.low * 100).toFixed(1) +
       '–' +
@@ -878,7 +1069,7 @@
       .catch(function () {
         return fetch(csvUrl)
           .then(function (res) {
-            if (!res.ok) throw new Error('Error analysis not found. Run: make error-analysis');
+            if (!res.ok) throw new Error('Error analysis not found. Run: make evaluate');
             return res.text();
           })
           .then(function (text) {
@@ -967,6 +1158,7 @@
 
     Promise.all([
       loadDatasetInfo(),
+      loadTransferEvaluation(),
       loadMetrics(currentThreshold, false),
       loadModelComparison(),
       loadErrorAnalysis(),

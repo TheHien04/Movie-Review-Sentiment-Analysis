@@ -23,32 +23,40 @@ from transformers import (
     DataCollatorWithPadding,
     Trainer,
     TrainingArguments,
+    set_seed,
 )
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from backend.ml_core import ARTIFACTS_DIR, compute_classification_metrics  # noqa: E402
+from backend.ml_core import (  # noqa: E402
+    ARTIFACTS_DIR,
+    compute_classification_metrics,
+    default_train_path,
+    default_val_path,
+)
 from backend.experiment_tracking import experiment_run, log_metrics, log_params  # noqa: E402
+from backend.provenance import sha256_file  # noqa: E402
 
-DATA_DIR = PROJECT_ROOT / "data" / "raw"
 LORA_OUT = PROJECT_ROOT / "sentiment_model_lora"
 COMPARISON_JSON = ARTIFACTS_DIR / "lora_comparison.json"
 
 
 def load_splits(max_train: int, seed: int):
-    train_df = pd.read_csv(DATA_DIR / "train.csv")
-    val_df = pd.read_csv(DATA_DIR / "val.csv")
-    test_df = pd.read_csv(DATA_DIR / "test.csv")
+    paths = {"train": default_train_path(), "val": default_val_path()}
+    missing = [str(path) for path in paths.values() if not path.is_file()]
+    if missing:
+        raise SystemExit(f"Missing split(s): {', '.join(missing)}. Run: make preprocess")
+    train_df, val_df = (pd.read_csv(paths[name]) for name in ("train", "val"))
     if max_train > 0:
         train_df = train_df.sample(n=min(max_train, len(train_df)), random_state=seed)
-    return train_df, val_df, test_df
+    return train_df, val_df
 
 
 def evaluate(model, tokenizer, df, max_length: int = 256):
     texts = df["text"].astype(str).tolist()
     labels = df["label"].astype(int).values
-    preds, prob_pos, _ = [], [], []
+    prob_pos = []
     model.eval()
     for i in range(0, len(texts), 32):
         batch = texts[i : i + 32]
@@ -58,17 +66,19 @@ def evaluate(model, tokenizer, df, max_length: int = 256):
         with torch.no_grad():
             logits = model(**inputs).logits
             probs = torch.softmax(logits, dim=1)
-        preds.extend(torch.argmax(probs, dim=1).cpu().numpy())
         prob_pos.extend(probs[:, 1].cpu().numpy())
     return compute_classification_metrics(labels, np.array(prob_pos))
 
 
-def load_baseline_metrics() -> dict | None:
+def load_baseline_validation_metrics() -> dict | None:
     eval_path = ARTIFACTS_DIR / "evaluation.json"
     if not eval_path.is_file():
         return None
     data = json.loads(eval_path.read_text(encoding="utf-8"))
-    return data.get("splits", {}).get("test", {}).get("metrics")
+    val_hash = data.get("provenance", {}).get("data_sha256", {}).get("val")
+    if val_hash != sha256_file(default_val_path()):
+        return None
+    return data.get("splits", {}).get("val", {}).get("metrics")
 
 
 def main():
@@ -81,7 +91,8 @@ def main():
     parser.add_argument("--out", type=Path, default=LORA_OUT)
     args = parser.parse_args()
 
-    train_df, val_df, test_df = load_splits(args.max_train_rows, args.seed)
+    train_df, val_df = load_splits(args.max_train_rows, args.seed)
+    set_seed(args.seed)
     tokenizer = AutoTokenizer.from_pretrained("distilbert-base-uncased")
     base = AutoModelForSequenceClassification.from_pretrained(
         "distilbert-base-uncased", num_labels=2
@@ -131,6 +142,7 @@ def main():
             num_train_epochs=args.epochs,
             report_to="none",
             seed=args.seed,
+            data_seed=args.seed,
             logging_steps=50,
         )
 
@@ -147,39 +159,42 @@ def main():
             args=training_args,
             train_dataset=train_ds,
             eval_dataset=val_ds,
-            tokenizer=tokenizer,
+            processing_class=tokenizer,
             data_collator=DataCollatorWithPadding(tokenizer),
             compute_metrics=compute_metrics,
         )
         print("LoRA training…")
         trainer.train()
 
-        test_metrics = evaluate(model, tokenizer, test_df)
-        log_metrics({f"test_{k}": v for k, v in test_metrics.items() if isinstance(v, (int, float))})
+        val_metrics = evaluate(model, tokenizer, val_df)
+        log_metrics({f"val_{k}": v for k, v in val_metrics.items() if isinstance(v, (int, float))})
 
     args.out.mkdir(parents=True, exist_ok=True)
     model.save_pretrained(str(args.out))
     tokenizer.save_pretrained(str(args.out))
 
-    baseline = load_baseline_metrics()
+    baseline = load_baseline_validation_metrics()
     comparison = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "method": "peft_lora_distilbert",
         "train_rows": len(train_df),
+        "training_sha256": sha256_file(default_train_path()),
+        "validation_sha256": sha256_file(default_val_path()),
+        "test_split_used": False,
         "epochs": args.epochs,
         "lora": {"r": args.lora_r, "alpha": args.lora_alpha},
-        "test_metrics_lora": test_metrics,
-        "test_metrics_full_finetune": baseline,
-        "delta_f1_vs_full": (
-            (test_metrics.get("f1") or 0) - (baseline.get("f1") or 0) if baseline else None
+        "val_metrics_lora": val_metrics,
+        "val_metrics_full_finetune": baseline,
+        "val_delta_f1_vs_full": (
+            (val_metrics.get("f1") or 0) - (baseline.get("f1") or 0) if baseline else None
         ),
-        "note": "LoRA trains fewer params; compare on same test split. Full fine-tune from evaluation.json.",
+        "note": "LoRA is an exploratory candidate; compare on validation only. Full fine-tune metrics come from evaluation.json.",
     }
     COMPARISON_JSON.parent.mkdir(parents=True, exist_ok=True)
     COMPARISON_JSON.write_text(json.dumps(comparison, indent=2) + "\n", encoding="utf-8")
-    print("LoRA test metrics:", test_metrics)
+    print("LoRA validation metrics:", val_metrics)
     if baseline:
-        print(f"Full fine-tune F1: {baseline.get('f1'):.4f} | LoRA F1: {test_metrics.get('f1', 0):.4f}")
+        print(f"Full fine-tune val F1: {baseline.get('f1'):.4f} | LoRA val F1: {val_metrics.get('f1', 0):.4f}")
     print(f"Wrote {COMPARISON_JSON}")
 
 

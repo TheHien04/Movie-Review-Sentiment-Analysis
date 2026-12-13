@@ -5,6 +5,35 @@ All notable changes to the Movie Review Sentiment Analysis project will be docum
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- External transfer results on the evaluation page, with sample sizes, separate 95% bootstrap intervals, and corpus-specific label/unit caveats.
+- Held-out IMDb test sample size and bootstrap intervals on the home page.
+
+### Changed
+- Local Flask startup now binds to `127.0.0.1` by default.
+- Home status reports model readiness instead of implying every system component is operational.
+- Home motion respects the operating system's reduced-motion preference.
+- Readiness probes check production Redis without reading evaluation artifacts; liveness stays lightweight.
+- Developer playground now checks readiness instead of liveness before enabling API actions.
+- CSV batch inference rejects empty rows and enforces a configurable row cap across JSON, export, and SSE routes; application logs rotate.
+- Compose caps Redis memory and uses `noeviction` so quota/key writes fail visibly instead of silently losing state.
+- Added operator CLI to issue expiring API keys and revoke managed keys; the local registry stores new keys by SHA-256 fingerprint.
+- Webhook setup now validates request types and returns a generated signing secret once with no-store caching.
+- Webhook metadata updates preserve Redis key expiry so configuring a webhook cannot extend an expiring API key.
+- Gunicorn Prometheus metrics now aggregate across workers and clear stale metric shards on master startup.
+- CI now blocks on dependency audit findings and installs the browser toolchain from its lockfile.
+- Stripe checkout now has a second fail-closed gate for the customer key lifecycle, preventing Stripe secrets alone from enabling unusable paid checkout.
+- Compose log rotation now also bounds Nginx frontend logs.
+- Pinned `prometheus-client` in the production dependency lock used by Docker and CI.
+- Production multilingual inference is opt-in, requires local/cached weights pinned to an immutable revision, avoids runtime Hub access, and reports English fallback explicitly when unavailable.
+- CI's Python test install now includes the optional FastAPI extra so FastAPI contract checks are not silently skipped.
+- Local API-key registry transactions now use a restrictive inter-process lock, durable atomic writes, and fail closed on corrupt registry files.
+- Redis readiness now exercises the atomic quota commands used by the live service.
+- Production model startup now verifies the model artifact hash and requires a matching validation-selected inference policy; Docker packages only that policy from generated results.
+- Multilingual model failures are cached until restart, production Hub downloads are disabled, and prediction responses identify English fallback sources.
+
 ## [2.3.0] - 2026-06-10
 
 ### Security — Git hygiene (do not push local-only artifacts)
@@ -16,7 +45,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **README.md** — full English rewrite: executive summary, reproducibility contract, architecture, figure catalog
 - **docs/FIGURES.md** — academic screenshot captions (replaces Vietnamese `HINH_ANH_MO_TA.md`)
 
-### Added — FAANG-complete stack (100% checklist)
+### Added — Optional platform integrations
 - **LangGraph** — `backend/services/agent_graph.py`, `/api/agent/analyze`, `/api/v2/agent/analyze`
 - **vLLM + Triton** — `backend/services/remote_inference.py`, Docker Compose profiles, Triton model repo
 - **Feast** — `feature_repo/`, `make feast-materialize`, `POST /api/features`
@@ -30,7 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [2.2.0] - 2026-06-10
 
-### Added — Silicon Valley tier (>90% checklist)
+### Added — Optional developer integrations
 - **Weights & Biases** — `backend/wandb_utils.py`, unified `experiment_tracking.py` (MLflow + W&B)
 - **LLM baseline** — `scripts/llm_baseline.py`, `make llm-baseline` (OpenAI or demo lexicon)
 - **React + TypeScript** — `frontend-react/` (Vite), served at `/modern/`, `make frontend-react-build`
@@ -69,7 +98,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added — Platform v2
 - **Developer API** — `/api/developer/me`, key registry, usage metering
-- **Stripe billing** — `/api/billing/checkout` with demo Pro key fallback
+- **Stripe billing** — `/api/billing/checkout` is available only when Stripe is configured; no demo key is issued
 - **Webhooks** — outbound `batch.complete` + HMAC-SHA256 test endpoint
 - **Multilingual** — language detection + XLM-RoBERTa lazy inference
 - **Aspect ML classifier** — `/api/aspects`, `make aspect-train`
@@ -83,7 +112,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Version **2.0.0** across `VERSION`, OpenAPI, pyproject, frontend eyebrows
 - `docs/CAPSTONE_AUDIT.md` — coursework evidence map for môn thống kê
 - `docs/STATS_REPORT.md` — synced via `make sync-docs`
-- Developer page — server version banner, v2 route detection
+- Developer page — local API playground and key-free quick start for coursework
 - Voice input — interim flush, auto-stop on silence, `vi-VN` support
 
 ### Fixed
@@ -257,8 +286,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Default data paths: `data/raw/`; evaluation uses saved artifact
 - Untracked `backend/.venv` from git
 
-### Metrics (train-fast checkpoint)
-- Test: accuracy 87.2%, F1 86.7%, ROC-AUC 94.9% (see `evaluation.json`)
+### Historical metrics (train-fast checkpoint; not current evidence)
+- The 87.2% accuracy, 86.7% F1, and 94.9% ROC-AUC were reported by an earlier run. Its artifact is not present in this checkout; do not cite these values as current or confirmatory results.
 
 ---
 

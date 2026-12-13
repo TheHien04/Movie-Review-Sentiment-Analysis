@@ -1,56 +1,62 @@
-/**
- * Professional DS / statistics chart theme (CineSentiment brand)
- *
- * Rules applied:
- * - Same scale, same unit (e.g. % metrics) → one hue, not rainbow bars
- * - Ordered splits (train → val → test) → sequential palette (light → dark)
- * - Class labels (Rotten/Fresh) → fixed semantic colors only on class charts
- * - Confusion matrix → sequential heatmap (low → high count)
- */
+/** Shared chart palette and options for every statistical page. */
 (function (global) {
+  'use strict';
+
+  function cssColor(name, fallback) {
+    if (!global.document) return fallback;
+    return getComputedStyle(global.document.documentElement).getPropertyValue(name).trim() || fallback;
+  }
+
+  function withAlpha(color, alpha) {
+    const match = /^#([\da-f]{6})$/i.exec(color || '');
+    if (!match) return color;
+    const value = match[1];
+    const r = parseInt(value.slice(0, 2), 16);
+    const g = parseInt(value.slice(2, 4), 16);
+    const b = parseInt(value.slice(4, 6), 16);
+    return 'rgba(' + r + ', ' + g + ', ' + b + ', ' + alpha + ')';
+  }
+
   const colors = {
-    cream: '#f5f0e6',
-    muted: '#9ca3af',
-    legend: '#b8b4a8',
-    grid: 'rgba(148, 163, 184, 0.18)',
-    tick: '#9ca3af',
+    get paper() { return cssColor('--cs-paper', '#f2eee8'); },
+    get cream() { return this.paper; },
+    get muted() { return cssColor('--cs-muted', '#a8a9ab'); },
+    get legend() { return this.muted; },
+    get tick() { return this.muted; },
+    get grid() { return cssColor('--cs-line', 'rgba(242, 238, 232, .13)'); },
+    get surface() { return cssColor('--cs-surface', '#171a20'); },
+    get accent() { return cssColor('--cs-accent', '#e6544b'); },
+    get accentStrong() { return cssColor('--cs-accent-strong', '#f06b5e'); },
+    get accentButton() { return cssColor('--cs-accent-button', '#c13a34'); },
+    get negative() { return cssColor('--cs-negative', '#ee776d'); },
+    get positive() { return cssColor('--cs-positive', '#a7cf87'); },
 
-    /** Semantic class colors (Rotten Tomatoes–style, colorblind-safe pair) */
-    rotten: '#c0392b',
-    fresh: '#2d8a5e',
-    labelBorder: 'rgba(245, 240, 230, 0.9)',
+    /** Rotten/Fresh retain the application's sentiment meaning. */
+    get rotten() { return this.negative; },
+    get fresh() { return this.positive; },
+    get labelBorder() { return this.surface; },
 
-    /** Train / val / test — sequential gold (dark = train, largest) */
-    split: ['#5c4a1f', '#9a7b2a', '#d4b44a'],
-    splitBorder: ['#3d3215', '#7a6424', '#b89a3a'],
-
-    /** Performance metrics — single hue (comparing % on same axis) */
-    metricBar: 'rgba(201, 162, 39, 0.88)',
-    metricBarBorder: '#9a7b2a',
-    metricBarHover: 'rgba(232, 197, 71, 0.95)',
-
-    compareBar: ['rgba(201, 162, 39, 0.85)', 'rgba(154, 123, 42, 0.85)'],
-    compareDoughnut: ['#c9a227', '#9a7b2a'],
-    compareBorder: ['#9a7b2a', '#7a6424'],
+    /** Equal-measure bars use one brand hue; category labels carry identity. */
+    get metricBar() { return this.accent; },
+    get metricBarBorder() { return this.accentButton; },
+    get metricBarHover() { return this.accentStrong; },
+    get split() { return [this.metricBar, this.metricBar, this.metricBar]; },
+    get splitBorder() { return [this.metricBarBorder, this.metricBarBorder, this.metricBarBorder]; },
   };
 
-  function labelColors(filter) {
-    if (filter === 'negative') return [colors.rotten];
-    if (filter === 'positive') return [colors.fresh];
+  function labelColors() {
     return [colors.rotten, colors.fresh];
   }
 
-  function labelDataset(data, filter) {
-    let labels = ['Rotten (negative)', 'Fresh (positive)'];
-    if (filter === 'negative') labels = ['Rotten (negative)'];
-    if (filter === 'positive') labels = ['Fresh (positive)'];
+  function labelDataset(data) {
     return {
-      labels,
+      labels: ['Rotten (negative)', 'Fresh (positive)'],
       datasets: [{
-        data,
-        backgroundColor: labelColors(filter),
+        data: data,
+        backgroundColor: labelColors(),
         borderColor: colors.labelBorder,
-        borderWidth: 2,
+        borderWidth: 3,
+        hoverOffset: 5,
       }],
     };
   }
@@ -61,60 +67,47 @@
       datasets: [{
         label: 'Sample count',
         data: [train, val, test],
-        backgroundColor: colors.split.slice(),
-        borderColor: colors.splitBorder.slice(),
+        backgroundColor: colors.metricBar,
+        borderColor: colors.metricBarBorder,
         borderWidth: 1.5,
-        borderRadius: 4,
+        borderRadius: 5,
+        maxBarThickness: 88,
       }],
     };
   }
 
-  /** One color per bar — standard for multi-metric same-scale comparison */
-  function metricsBarDataset(acc, f1, prec, rec, roc) {
+  function metricsBarDataset(acc, f1, precision, recall, rocAuc, averagePrecision) {
     const labels = ['Accuracy', 'F1', 'Precision', 'Recall'];
-    const data = [acc, f1, prec, rec];
-    if (typeof roc === 'number') {
+    const data = [acc, f1, precision, recall];
+    if (typeof rocAuc === 'number' && Number.isFinite(rocAuc)) {
       labels.push('ROC-AUC');
-      data.push(roc);
+      data.push(rocAuc);
     }
-    const n = data.length;
-    const bg = Array(n).fill(colors.metricBar);
-    const border = Array(n).fill(colors.metricBarBorder);
+    if (typeof averagePrecision === 'number' && Number.isFinite(averagePrecision)) {
+      labels.push('AP');
+      data.push(averagePrecision);
+    }
     return {
       labels,
       datasets: [{
         label: 'Score (%)',
         data,
-        backgroundColor: bg,
-        borderColor: border,
+        backgroundColor: colors.metricBar,
+        borderColor: colors.metricBarBorder,
         borderWidth: 1.5,
-        borderRadius: 4,
-        hoverBackgroundColor: Array(n).fill(colors.metricBarHover),
+        borderRadius: 5,
+        maxBarThickness: 72,
+        hoverBackgroundColor: colors.metricBarHover,
       }],
     };
-  }
-
-  /** Sequential heatmap for confusion matrix (not diverging — counts are ≥ 0) */
-  function confusionCellStyle(value, max) {
-    const t = max > 0 ? Math.min(1, value / max) : 0;
-    const r = Math.round(18 + t * (201 - 18));
-    const g = Math.round(18 + t * (162 - 18));
-    const b = Math.round(26 + t * (39 - 26));
-    const text = t > 0.55 ? '#f5f0e6' : '#e8e6e3';
-    return 'background:rgb(' + r + ',' + g + ',' + b + ');color:' + text + ';font-weight:600;';
   }
 
   function barScales(yMax) {
     const y = {
       beginAtZero: true,
       grid: { color: colors.grid, drawBorder: false },
-      ticks: {
-        color: colors.tick,
-        font: { size: 11 },
-      },
-      title: {
-        display: false,
-      },
+      ticks: { color: colors.tick, font: { size: 11 } },
+      title: { display: false },
     };
     if (yMax != null) y.max = yMax;
     return {
@@ -131,7 +124,7 @@
       position: 'bottom',
       labels: {
         color: colors.legend,
-        padding: 16,
+        padding: 14,
         usePointStyle: true,
         pointStyle: 'circle',
         font: { size: 12, weight: '500' },
@@ -139,64 +132,183 @@
     };
   }
 
-  function baseOptions(type, extra) {
-    const opts = {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: type === 'pie' || type === 'doughnut' ? legendBottom() : { display: false },
-        tooltip: tooltipOptions(),
-      },
-    };
-    if (type === 'bar') {
-      opts.scales = barScales();
-      opts.plugins.tooltip.callbacks = {
-        label: function (ctx) {
-          const v = ctx.parsed.y;
-          return (typeof v === 'number' ? v.toFixed(2) : v) + (ctx.chart.data.datasets[0].label === 'Score (%)' ? '%' : '');
-        },
-      };
-    }
-    if (type === 'pie' || type === 'doughnut') {
-      opts.layout = { padding: { top: 8, bottom: 8, left: 8, right: 8 } };
-    }
-    return Object.assign({}, opts, extra || {});
-  }
-
   function tooltipOptions() {
     return {
-      backgroundColor: 'rgba(12, 12, 18, 0.96)',
-      titleColor: colors.cream,
+      backgroundColor: cssColor('--cs-bg-raised', '#111318'),
+      titleColor: colors.paper,
       bodyColor: colors.muted,
-      borderColor: 'rgba(201, 162, 39, 0.35)',
+      borderColor: colors.accent,
       borderWidth: 1,
-      padding: 12,
+      padding: 11,
       cornerRadius: 6,
       displayColors: true,
     };
   }
 
-  function applyChartDefaults() {
-    if (typeof Chart === 'undefined') return;
-    Chart.defaults.color = colors.legend;
-    Chart.defaults.borderColor = colors.grid;
-    Chart.defaults.font.family = "'DM Sans', system-ui, sans-serif";
-    if (Chart.defaults.plugins?.legend?.labels) {
-      Chart.defaults.plugins.legend.labels.color = colors.legend;
+  function baseOptions(type, extra) {
+    const options = {
+      responsive: true,
+      maintainAspectRatio: false,
+      color: colors.legend,
+      plugins: {
+        legend: type === 'pie' || type === 'doughnut' ? legendBottom() : { display: false },
+        tooltip: { ...tooltipOptions() },
+      },
+    };
+
+    if (type === 'bar') {
+      options.scales = barScales();
+      options.plugins.tooltip.callbacks = {
+        label: function (context) {
+          const value = context.parsed.y;
+          if (typeof value !== 'number') return String(value);
+          return context.dataset.label === 'Score (%)'
+            ? context.label + ': ' + value.toFixed(2) + '%'
+            : context.label + ': ' + Math.round(value).toLocaleString();
+        },
+      };
     }
-    Object.assign(Chart.defaults.plugins.tooltip || {}, tooltipOptions());
+    if (type === 'pie' || type === 'doughnut') {
+      options.layout = { padding: 8 };
+      options.plugins.tooltip.callbacks = {
+        label: function (context) {
+          const values = context.dataset.data || [];
+          const total = values.reduce(function (sum, value) { return sum + Number(value || 0); }, 0);
+          const value = Number(context.raw || 0);
+          const share = total ? (value / total) * 100 : 0;
+          return context.label + ': ' + value.toLocaleString() + ' (' + share.toFixed(1) + '%)';
+        },
+      };
+    }
+
+    if (extra) {
+      const defaultPlugins = options.plugins;
+      Object.assign(options, extra);
+      if (extra.plugins) {
+        options.plugins = Object.assign({}, defaultPlugins, extra.plugins);
+        if (defaultPlugins.tooltip || extra.plugins.tooltip) {
+          options.plugins.tooltip = Object.assign(
+            {},
+            defaultPlugins.tooltip || tooltipOptions(),
+            extra.plugins.tooltip || {}
+          );
+          if (defaultPlugins.tooltip && extra.plugins.tooltip && defaultPlugins.tooltip.callbacks && extra.plugins.tooltip.callbacks) {
+            options.plugins.tooltip.callbacks = Object.assign(
+              {},
+              defaultPlugins.tooltip.callbacks,
+              extra.plugins.tooltip.callbacks
+            );
+          }
+        }
+      }
+    }
+    return options;
   }
 
-  function boot() {
+  function themeDataset(chart, dataset) {
+    const label = String(dataset.label || '');
+    const labels = (chart.data.labels || []).map(function (value) { return String(value).toLowerCase(); });
+    const hasSentimentClasses = labels.some(function (value) { return value.indexOf('rotten') >= 0; }) &&
+      labels.some(function (value) { return value.indexOf('fresh') >= 0; });
+
+    if (hasSentimentClasses) {
+      dataset.backgroundColor = labelColors();
+      dataset.borderColor = colors.labelBorder;
+      return;
+    }
+    if (Array.isArray(chart.$cinemaSentimentLabels)) {
+      dataset.backgroundColor = chart.$cinemaSentimentLabels.map(function (label) {
+        return Number(label) === 1 ? colors.fresh : colors.rotten;
+      });
+      dataset.borderColor = colors.labelBorder;
+      return;
+    }
+    if (label === 'Sample count' || label === 'Score (%)') {
+      dataset.backgroundColor = colors.metricBar;
+      dataset.borderColor = colors.metricBarBorder;
+      dataset.hoverBackgroundColor = colors.metricBarHover;
+      return;
+    }
+    if (label === 'Rotten probability') {
+      dataset.backgroundColor = colors.rotten;
+      dataset.borderColor = colors.labelBorder;
+      return;
+    }
+    if (label === 'Fresh probability') {
+      dataset.backgroundColor = colors.fresh;
+      dataset.borderColor = colors.labelBorder;
+      return;
+    }
+    const seriesColors = {
+      ROC: colors.accent,
+      'PR curve': colors.accent,
+      'Model calibration': colors.accent,
+      F1: colors.accent,
+      Precision: colors.positive,
+      Recall: colors.accentStrong,
+      Chance: colors.muted,
+      'Perfect calibration': colors.muted,
+    };
+    if (seriesColors[label]) {
+      dataset.borderColor = seriesColors[label];
+      if (dataset.fill) dataset.backgroundColor = withAlpha(seriesColors[label], 0.14);
+    }
+  }
+
+  function refreshExistingCharts() {
+    if (typeof global.Chart === 'undefined') return;
     applyChartDefaults();
+    Object.values(global.Chart.instances || {}).forEach(function (chart) {
+      chart.options.color = colors.legend;
+      if (chart.options.plugins && chart.options.plugins.legend && chart.options.plugins.legend.labels) {
+        chart.options.plugins.legend.labels.color = colors.legend;
+      }
+      if (chart.options.plugins && chart.options.plugins.tooltip) {
+        Object.assign(chart.options.plugins.tooltip, tooltipOptions());
+      }
+      Object.values(chart.options.scales || {}).forEach(function (scale) {
+        if (scale.ticks) scale.ticks.color = colors.tick;
+        if (scale.grid && scale.grid.display !== false) scale.grid.color = colors.grid;
+        if (scale.title && scale.title.display) scale.title.color = colors.muted;
+      });
+      (chart.data.datasets || []).forEach(function (dataset) { themeDataset(chart, dataset); });
+      chart.update('none');
+    });
+  }
+
+  function applyChartDefaults() {
+    if (typeof global.Chart === 'undefined') return;
+    global.Chart.defaults.color = colors.legend;
+    global.Chart.defaults.borderColor = colors.grid;
+    global.Chart.defaults.font.family = 'Inter, "Avenir Next", "Segoe UI", system-ui, sans-serif';
+    if (global.Chart.defaults.plugins && global.Chart.defaults.plugins.legend) {
+      global.Chart.defaults.plugins.legend.labels.color = colors.legend;
+    }
+    if (global.Chart.defaults.plugins.tooltip) {
+      Object.assign(global.Chart.defaults.plugins.tooltip, tooltipOptions());
+    }
+  }
+
+  function watchTheme() {
+    if (!global.MutationObserver || !global.document) return;
+    const observer = new MutationObserver(function (changes) {
+      if (changes.some(function (change) { return change.attributeName === 'data-theme'; })) {
+        requestAnimationFrame(refreshExistingCharts);
+      }
+    });
+    observer.observe(global.document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme'],
+    });
   }
 
   if (typeof document !== 'undefined') {
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', boot);
-    } else {
-      boot();
-    }
+    const boot = function () {
+      applyChartDefaults();
+      watchTheme();
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once: true });
+    else boot();
   }
 
   global.CinemaChart = {
@@ -205,11 +317,12 @@
     labelDataset,
     splitBarDataset,
     metricsBarDataset,
-    confusionCellStyle,
     barScales,
     legendBottom,
     baseOptions,
     tooltipOptions,
+    withAlpha,
     applyChartDefaults,
+    refreshExistingCharts,
   };
-})(typeof window !== 'undefined' ? window : global);
+})(typeof window !== 'undefined' ? window : globalThis);

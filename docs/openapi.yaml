@@ -5,7 +5,8 @@ info:
   description: |
     REST API for IMDB movie-review binary sentiment classification using a fine-tuned
     DistilBERT model. v2 adds `/api/analyze`, ML aspect tagging, multilingual detection,
-    SSE batch streaming, Developer API keys, Stripe billing, and outbound webhooks.
+    SSE batch streaming, optional developer API keys, Stripe checkout when configured,
+    and outbound webhooks. Local inference endpoints do not require an API key.
     Includes explainability, evaluation metrics, bootstrap CIs, hypothesis tests, and
     capstone readiness endpoints for coursework.
   contact:
@@ -357,9 +358,10 @@ paths:
       tags: [Evaluation]
       summary: Classification metrics
       description: |
-        Returns accuracy, F1, precision, recall, confusion matrix, and related metrics
-        for the validation or test split. By default serves precomputed metrics from
-        `evaluation.json`. Set `recompute=true` to run live inference on the split.
+        Returns metrics for validation or the locked test split. Test results are
+        served from `evaluation.json` at the fixed threshold 0.5; live test
+        recomputation and alternate thresholds are rejected. Validation supports
+        live threshold exploration with `recompute=true`.
       operationId: getMetrics
       parameters:
         - $ref: '#/components/parameters/splitParam'
@@ -450,7 +452,7 @@ paths:
     get:
       tags: [Evaluation]
       summary: Threshold curve
-      description: Precision, recall, F1, and accuracy across decision thresholds.
+      description: Precision, recall, F1, and accuracy across thresholds on validation only. Test thresholds are locked.
       operationId: getThresholdCurve
       parameters:
         - $ref: '#/components/parameters/splitParam'
@@ -522,7 +524,7 @@ paths:
     get:
       tags: [Evaluation]
       summary: Combined insights curves
-      description: ROC, threshold, PR, and calibration curves in a single response for the Insights page.
+      description: ROC, PR, and calibration curves for either split; threshold curve is returned only for validation.
       operationId: getInsightsCurves
       parameters:
         - $ref: '#/components/parameters/splitParam'
@@ -605,8 +607,8 @@ paths:
       tags: [Reports]
       summary: Statistical summary
       description: |
-        Derived classification rates, bootstrap CIs, optimal threshold, model deltas,
-        and error-analysis metadata for a split.
+        Derived classification rates, bootstrap CIs, model deltas, and error-analysis
+        metadata. An optimal threshold is reported for validation only.
       operationId: getStatisticalSummary
       parameters:
         - $ref: '#/components/parameters/splitParam'
@@ -922,8 +924,10 @@ components:
           type: boolean
         model_is_finetuned:
           type: boolean
+          description: True only when project-specific IMDB fine-tuned weights are loaded; false for a hub fallback or untrained base model.
         model_source:
           type: string
+          enum: [imdb_finetuned_local, hub_fallback, untrained_base]
           example: imdb_finetuned_local
         has_evaluation_artifact:
           type: boolean
@@ -1453,9 +1457,6 @@ components:
           type: object
           additionalProperties: true
         hypothesis_tests:
-          type: object
-          additionalProperties: true
-        optimal_threshold_test:
           type: object
           additionalProperties: true
 

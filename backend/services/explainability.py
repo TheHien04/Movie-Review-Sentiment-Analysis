@@ -10,7 +10,9 @@ import torch
 
 def explain_input_gradient(model, tokenizer, text: str) -> Dict[str, Any]:
     """Compute per-token importance via input × gradient on embedding layer."""
-    max_length = int(os.getenv("MAX_SEQUENCE_LENGTH", 256))
+    max_length = int(
+        os.getenv("MAX_SEQUENCE_LENGTH", getattr(tokenizer, "cinesentiment_max_length", 256))
+    )
     inputs = tokenizer(
         text,
         truncation=True,
