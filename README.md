@@ -20,13 +20,12 @@
 - [Reproduce the experiment](#reproduce-the-experiment)
 - [Run the application and API](#run-the-application-and-api)
 - [Repository guide](#repository-guide)
-- [References](#references)
 
 ## Study summary
 
 ### Problem definition
 
-Given an English movie-review text (x_i), estimate the probability that its sentiment label is positive, (p_i = P(y_i = 1 \mid x_i)), then classify it with a fixed decision threshold. The dataset labels are `0 = negative` and `1 = positive`. The UI sometimes renders these as **Rotten** and **Fresh**; those names are interface labels, not Rotten Tomatoes ratings or judgments of a movie's quality. Neutral sentiment is outside the binary task.
+Given an English movie review `x_i`, estimate `p_i = P(y_i = 1 | x_i)`, then classify it with a fixed decision threshold. The dataset labels are `0 = negative` and `1 = positive`. The UI sometimes renders these as **Rotten** and **Fresh**; those names are interface labels, not Rotten Tomatoes ratings or judgments of a movie's quality. Neutral sentiment is outside the binary task.
 
 ### Research question
 
