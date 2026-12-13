@@ -36,7 +36,7 @@ The primary outcomes are test accuracy and positive-class F1 at a fixed threshol
 
 For each baseline, the analysis tests:
 
-- **McNemar:** \(H_0\), equal marginal error rates on paired reviews; \(H_1\), different error rates [4].
+- **McNemar:** \(H_0\), equal marginal error rates on paired reviews; \(H_1\), different error rates.
 - **Accuracy:** \(H_0\), the paired difference in accuracy is zero; \(H_1\), the difference is non-zero.
 - **F1:** \(H_0\), the paired difference in positive-class F1 is zero; \(H_1\), the difference is non-zero.
 
@@ -77,7 +77,7 @@ The interface is a way to inspect the model and saved evaluation artifacts. A da
 
 ### Source and version
 
-- **Dataset:** [`stanfordnlp/imdb`](https://huggingface.co/datasets/stanfordnlp/imdb/tree/e6281661ce1c48d982bc483cf8a173c1bbeb5d31), loaded at the pinned revision shown in the source link; the original corpus is described by Maas et al. [1].
+- **Dataset:** [`stanfordnlp/imdb`](https://huggingface.co/datasets/stanfordnlp/imdb/tree/e6281661ce1c48d982bc483cf8a173c1bbeb5d31), loaded at the pinned revision shown in the source link.
 - **Source rows:** 50,000 labeled English movie reviews across the upstream train and test partitions.
 - **Unused source data:** the upstream unlabeled partition is not included in this supervised experiment.
 - **Project split:** the preprocessing script concatenates those source partitions, cleans and deduplicates the reviews, then creates its own stratified 70/15/15 train/validation/test split. The test set in this report is therefore **not the untouched upstream IMDb test partition**.
@@ -106,7 +106,7 @@ The split is close to balanced by design. Reported precision, accuracy, and pred
 
 ### Primary model: fine-tuned DistilBERT
 
-The primary model starts from `distilbert-base-uncased` at revision `12040accade4e8a0f71eabdb258fecc2e7e948be`, with a two-class sequence-classification head [2]. It is fine-tuned on the training partition using cross-entropy loss.
+The primary model starts from `distilbert-base-uncased` at revision `12040accade4e8a0f71eabdb258fecc2e7e948be`, with a two-class sequence-classification head. It is fine-tuned on the training partition using cross-entropy loss.
 
 | Setting | Value |
 |---|---|
@@ -160,7 +160,7 @@ Brier score and log loss are proper probability scores, but neither isolates cal
 
 ### Confidence intervals
 
-Single-model 95% intervals use a class-stratified percentile bootstrap [4] with 2,000 resamples and seed `42`, keeping the test split's class counts fixed:
+Single-model 95% intervals use a class-stratified percentile bootstrap with 2,000 resamples and seed `42`, keeping the test split's class counts fixed:
 
 - For accuracy, precision, recall, and F1, the implementation resamples correct/error outcomes within each true class to form bootstrap confusion counts.
 - For ROC-AUC, average precision, Brier score, log loss, and ECE, it resamples held-out rows within each true class and recomputes the score.
@@ -172,7 +172,7 @@ These intervals quantify sampling uncertainty conditional on this fitted checkpo
 
 Each baseline and DistilBERT predict the same test reviews. The comparison therefore preserves within-review pairing:
 
-- **McNemar's test:** two-sided test of equal paired error rates [3]. Use the exact binomial version when there are fewer than 25 discordant pairs; otherwise use a continuity-corrected \(\chi^2\) approximation.
+- **McNemar's test:** two-sided test of equal paired error rates. Use the exact binomial version when there are fewer than 25 discordant pairs; otherwise use a continuity-corrected \(\chi^2\) approximation.
 - **Metric differences:** calculate \(\Delta = \text{DistilBERT} - \text{baseline}\) for accuracy and F1 using 20,000 paired, class-stratified bootstrap resamples and a two-sided null-centered test.
 - **P-value family:** adjust the 9 tests (3 baselines × McNemar, accuracy difference, F1 difference) with Bonferroni at family-wise \(\alpha=0.05\).
 - **Probability-score interval family:** calculate paired differences for accuracy, F1, ROC-AUC, average precision, Brier, log loss, and ECE (3 baselines × 7 metrics). Their 21 intervals use Bonferroni-adjusted 95% family-wise coverage and 20,000 resamples. This is a separate interval family; it adds no hypothesis tests to the nine-test p-value family.
@@ -358,13 +358,6 @@ The response includes the predicted label, positive and negative probabilities, 
 - [Model card](docs/MODEL_CARD.md) · [Data notes](data/README.md)
 - [Setup guide](SETUP_GUIDE.md) · [API reference](docs/API_COMPLETE.md)
 - [Architecture](docs/ARCHITECTURE.md) · [Privacy notice](docs/PRIVACY.md)
-
-## References
-
-1. Maas, R. E., Daly, R. E., Pham, P. T., Huang, D., Ng, A. Y., & Potts, C. (2011). [Learning Word Vectors for Sentiment Analysis](https://aclanthology.org/P11-1015/). *Proceedings of ACL-HLT 2011*, 142–150.
-2. Sanh, V., Debut, L., Chaumond, J., & Wolf, T. (2019). [DistilBERT, a distilled version of BERT: smaller, faster, cheaper and lighter](https://arxiv.org/abs/1910.01108). arXiv:1910.01108.
-3. McNemar, Q. (1947). [Note on the sampling error of the difference between correlated proportions or percentages](https://doi.org/10.1007/BF02295996). *Psychometrika, 12*(2), 153–157.
-4. Efron, B. (1979). [Bootstrap methods: Another look at the jackknife](https://doi.org/10.1214/aos/1176344552). *The Annals of Statistics, 7*(1), 1–26.
 
 ## License and data use
 
